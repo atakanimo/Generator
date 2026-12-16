@@ -28,7 +28,7 @@ src/
     env.ts                # ortam değişkenleri ve sürüm
     <konu>.ts             # konu sabitleri
   helper/                 # index.ts + React'sız saf fonksiyonlar (storage, date, format, validation, download…)
-  hooks/                  # index.ts (useAppDispatch, useAppSelector, useCustomTranslation, useTheme) + use<Ad>.ts
+  hooks/                  # index.ts (useAppDispatch, useAppSelector, useCustomTranslation, useTheme, useAsyncEffect, …) + use<Ad>.ts
   i18n/                   # index.ts + locales/tr.ts (tip kaynağı), en.ts
   layout/<Ad>Layout.tsx
   routes/
@@ -83,7 +83,7 @@ src/
 
 - `<kaynak>` backend kaynağının camelCase çoğul adıdır; servis, slice ve thunk'ta aynıdır (`eventTypes.*`). camelCase türevleri (`authSlice.ts`, `*.services.ts`, `*Thunks.ts`) yok.
 - `helper/` dosyalarında sonek yok (`storage.ts`; `asyncStorage.helper.ts` değil). Kısaltma tek kelime gibi yazılır (`ApiSetup`, `QrKit`); `types/API` istisnadır.
-- Aynı işin adı her projede aynıdır: saklama `helper/storage.ts`, tarih `helper/date.ts`, biçimleme `helper/format.ts`, indirme `helper/download.ts`, form şeması `helper/validation.ts`, ortam `config/env.ts`, renk `theme/palette.ts`, yazı ölçeği `theme/typography.ts`, çeviri `hooks/useTranslation.ts` (`useCustomTranslation`).
+- Aynı işin adı her projede aynıdır: saklama `helper/storage.ts`, tarih `helper/date.ts`, biçimleme `helper/format.ts`, indirme `helper/download.ts`, form şeması `helper/validation.ts`, ortam `config/env.ts`, renk `theme/palette.ts`, yazı ölçeği `theme/typography.ts`, çeviri `hooks/useTranslation.ts` (`useCustomTranslation`), iptal edilebilir async efekt `hooks/useAsyncEffect.ts` (`useAsyncEffect`), blob nesne URL'si `hooks/useBlobUrl.ts` (`useBlobUrl`, web / admin) — projede henüz yoksa `src/hooks/` altında oluşturulup `@/hooks` barrel'ından dışa aktarılır.
 - Bileşen, sayfa ve ekran `export default`; barrel'da adlandırılmış olarak yeniden açılır. Hook, helper, servis ve tip adlandırılmış export.
 - Generator'ın yazdığı dosya `.generated.ts` sonekini taşır ve elle düzenlenmez. Elle yazılan eşi aynı adla, soneksiz durur.
 

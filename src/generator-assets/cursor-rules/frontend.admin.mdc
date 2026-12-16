@@ -143,7 +143,7 @@ Sayfa, ekran ve bileşen yalnız UI durum geçişlerini yönetir (dialog kapatma
 
 - **`try/catch/finally` yok.** Hata `useQuery` / `useMutation` durumudur. `mutateAsync` + `try/catch` yerine `mutate(vars, { onSuccess })`.
 - **`.then(...).catch(...).finally(...)` zinciri yok.**
-- **Veri okumak için `useEffect` + `useState` yok;** `useQuery` iptali ve yarışı kendisi çözer. TanStack dışı kalan zorunlu bir async iş (`useEffect` içinde `await` sonrası state yazan) varsa `cancelled` bayrağı taşır: cleanup bayrağı `true` yapar, `await`'ten sonraki ilk satır `if (cancelled) return`.
+- **Veri okumak için `useEffect` + `useState` yok;** `useQuery` iptali ve yarışı kendisi çözer. TanStack dışı kalan zorunlu bir async iş (`await` sonrası state yazan) varsa elle `cancelled` bayrağı yerine `useAsyncEffect` (`hooks/useAsyncEffect.ts`) kullanılır; Blob → nesne URL'si için `useBlobUrl` (`hooks/useBlobUrl.ts`). Bu hook'lar projede yoksa önce `src/hooks/` altında oluşturulup `@/hooks` barrel'ından dışa aktarılır.
 - Oturum akışı (login / me) `dispatch(thunk()).unwrap()` sonrası `isSuccess` ile dallanır.
 - API dışı reddedebilen platform işlemleri (`navigator.share`, `navigator.clipboard`, dosya okuma) `helper/` fonksiyonuna alınır; hata orada ele alınır. Sayfa yine `try/catch` yazmaz.
 
@@ -167,7 +167,7 @@ const handleLogin = async () => {
 
 ## Hooks
 
-Paylaşılan hook `src/hooks/` altında, `use` ile başlar, barrel `@/hooks`. Redux için `useAppDispatch` / `useAppSelector`; ham `useDispatch` / `useSelector` yok. Sunucu verisi için TanStack (`useQuery`, `useMutation`, admin-base `useResource…`). Bir hook tek iş yapar.
+Paylaşılan hook `src/hooks/` altında, `use` ile başlar, barrel `@/hooks`. Redux için `useAppDispatch` / `useAppSelector`; ham `useDispatch` / `useSelector` yok. Sunucu verisi için TanStack (`useQuery`, `useMutation`, admin-base `useResource…`). TanStack dışı iptal edilebilir async efekt / blob URL için `useAsyncEffect` ve `useBlobUrl` (yoksa oluşturulur). Bir hook tek iş yapar.
 
 ## i18n
 

@@ -90,6 +90,7 @@ Thunk asla reddetmez: hata da `fulfilled` bir `LocalResponse` olarak döner. Oku
 
 - Paylaşılan hook `src/hooks/` altında, `use` ile başlar, barrel `@/hooks`.
 - Store için `useAppDispatch` ve `useAppSelector`; ham `useDispatch` / `useSelector` yok.
+- İptal edilebilir asenkron efektler için `useAsyncEffect` (`hooks/useAsyncEffect.ts`), `Blob → URL.createObjectURL / revokeObjectURL` için `useBlobUrl` (`hooks/useBlobUrl.ts`) kullanılır; projede henüz yoksa önce `src/hooks/` altında oluşturulup `@/hooks` barrel'ından dışa aktarılır.
 - Bir hook tek iş yapar. Sayfaya özel hook sayfa dosyasında kalabilir; o da servis değil thunk çağırır.
 
 ## API (`services/api/api.generated.ts`)
@@ -198,25 +199,18 @@ Yerel `useState` yalnız şunlar içindir: UI durumu (form alanları, seçim, a�
 Sayfa, ekran ve bileşen yalnız UI durum geçişlerini yönetir (dialog kapatma, formu sıfırlama, yönlendirme, yeniden okuma, gönderim sırasındaki yerel loading bayrağı).
 
 - **`try/catch/finally` yok.** Thunk reddetmez; hata `fulfilled` bir `LocalResponse`'tur. `finally` ile loading kapatmak yerine `await` sonrası düz satır yazılır.
-- **`.then(...).catch(...).finally(...)` ve `unwrap().then().catch()` zinciri yok.** `useEffect` içinde async fonksiyon tanımlanır ve çağrılır.
-- **`cancelled` bayrağı zorunludur.** `await` sonrası yerel state yazan ya da yönlendiren her `useEffect` bir `cancelled` bayrağı taşır; cleanup bayrağı `true` yapar, `await`'ten sonraki ilk satır `if (cancelled) return`.
+- **`.then(...).catch(...).finally(...)` ve `unwrap().then().catch()` zinciri yok.** `useAsyncEffect` içinde `await` kullanılır.
+- **Elle `let cancelled = false` yazılmaz; `useAsyncEffect` zorunludur.** `await` sonrası yerel state yazan ya da yönlendiren her efekt `useAsyncEffect(async signal => { ... }, deps)` kullanır; `await` sonrası ilk satır `if (signal.aborted) return`. Ek temizlik (`clearTimeout`, `URL.revokeObjectURL`) `signal.addEventListener('abort', ..., { once: true })` ile bağlanır. Blob nesne URL'si için `useBlobUrl` kullanılır. Bu hook'lar projede henüz yoksa önce `src/hooks/` altında oluşturulur.
 - Akış `unwrap()` sonrası `isSuccess` (gerekirse hata kodu) ile dallanır.
 - API dışı reddedebilen platform işlemleri (`navigator.share`, `navigator.clipboard`, RN `Share`, izin istekleri) `helper/` fonksiyonuna alınır; hata orada ele alınır. Sayfa yine `try/catch` yazmaz.
 
 ```typescript
-useEffect(() => {
-  let cancelled = false
-  const loadDocument = async () => {
-    setLoadingDocument(true)
-    const { isSuccess, data } = await dispatch(getLatestDocumentAsync(activeType)).unwrap()
-    if (cancelled) return
-    setDocument(isSuccess ? data : null)
-    setLoadingDocument(false)
-  }
-  loadDocument()
-  return () => {
-    cancelled = true
-  }
+useAsyncEffect(async signal => {
+  setLoadingDocument(true)
+  const { isSuccess, data } = await dispatch(getLatestDocumentAsync(activeType)).unwrap()
+  if (signal.aborted) return
+  setDocument(isSuccess ? data : null)
+  setLoadingDocument(false)
 }, [activeType, dispatch])
 
 const handleSave = async () => {

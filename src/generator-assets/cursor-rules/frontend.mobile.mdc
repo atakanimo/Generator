@@ -95,6 +95,7 @@ Sayfalama tipleri (`ListPaginationBody`, `PaginatedList`) `services/api/common.g
 
 - Paylaşılan hook `src/hooks/` altında, `use` ile başlar, barrel `@/hooks`.
 - Store için `useAppDispatch` ve `useAppSelector`; ham `useDispatch` / `useSelector` yok.
+- İptal edilebilir asenkron efektler için `useAsyncEffect` (`hooks/useAsyncEffect.ts`) kullanılır; projede henüz yoksa önce `src/hooks/` altında oluşturulup `@/hooks` barrel'ından dışa aktarılır.
 - Bir hook tek iş yapar. Ekrana özel hook ekran dosyasında kalabilir; o da servis değil thunk çağırır.
 
 ## API (`services/api/api.generated.ts`)
@@ -235,24 +236,17 @@ Sayfa, ekran ve bileşen yalnız UI durum geçişlerini yönetir (dialog kapatma
 
 - **`try/catch/finally` yok.** Thunk reddetmez; hata `fulfilled` bir `LocalResponse`'tur. `finally` ile loading kapatmak yerine `await` sonrası düz satır yazılır.
 - **`.then(...).catch(...).finally(...)` ve `unwrap().then().catch()` zinciri yok.** `useEffect` içinde async fonksiyon tanımlanır ve çağrılır.
-- **`cancelled` bayrağı zorunludur.** `await` sonrası yerel state yazan ya da yönlendiren her `useEffect` bir `cancelled` bayrağı taşır; cleanup bayrağı `true` yapar, `await`'ten sonraki ilk satır `if (cancelled) return`.
+- **Elle `let cancelled = false` yazılmaz; `useAsyncEffect` zorunludur.** `await` sonrası yerel state yazan ya da yönlendiren her efekt `useAsyncEffect(async signal => { ... }, deps)` kullanır; `await` sonrası ilk satır `if (signal.aborted) return`. Ek temizlik (`clearTimeout` vb.) `signal.addEventListener('abort', ..., { once: true })` ile bağlanır. `useAsyncEffect` projede henüz yoksa önce `src/hooks/` altında oluşturulup `@/hooks` barrel'ından dışa aktarılır.
 - Akış `unwrap()` sonrası `isSuccess` (gerekirse hata kodu) ile dallanır.
 - API dışı reddedebilen platform işlemleri (`navigator.share`, `navigator.clipboard`, RN `Share`, izin istekleri) `helper/` fonksiyonuna alınır; hata orada ele alınır. Sayfa yine `try/catch` yazmaz.
 
 ```typescript
-useEffect(() => {
-  let cancelled = false
-  const loadDocument = async () => {
-    setLoadingDocument(true)
-    const { isSuccess, data } = await dispatch(getLatestDocumentAsync(activeType)).unwrap()
-    if (cancelled) return
-    setDocument(isSuccess ? data : null)
-    setLoadingDocument(false)
-  }
-  loadDocument()
-  return () => {
-    cancelled = true
-  }
+useAsyncEffect(async signal => {
+  setLoadingDocument(true)
+  const { isSuccess, data } = await dispatch(getLatestDocumentAsync(activeType)).unwrap()
+  if (signal.aborted) return
+  setDocument(isSuccess ? data : null)
+  setLoadingDocument(false)
 }, [activeType, dispatch])
 
 const handleSave = async () => {
