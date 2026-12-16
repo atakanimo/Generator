@@ -5,3 +5,4 @@ obj/
 *.user
 .env
 .DS_Store
+logs/

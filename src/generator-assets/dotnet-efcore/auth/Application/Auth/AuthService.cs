@@ -7,6 +7,9 @@ using __App__.Application.Common.Errors;
 using __App__.Application.Common.Results;
 using __App__.Domain.Auth;
 using __App__.Domain.Users;
+// @if audit
+using __App__.Application.Common.Audit;
+// @endif
 
 namespace __App__.Application.Auth;
 
@@ -25,6 +28,9 @@ public sealed partial class AuthService(
     // @endif
     // @if apple
     IAppleTokenClient apple,
+    // @endif
+    // @if audit
+    AuditScope audit,
     // @endif
     TimeProvider time)
 {
@@ -127,6 +133,13 @@ public sealed partial class AuthService(
             {
                 token.RevokedAt = time.GetUtcNow();
                 await SaveRevocationsAsync(ct);
+                // @if audit
+                var owner = await db.Users.FirstOrDefaultAsync(u => u.Id == token.UserId, ct);
+                if (owner is not null)
+                {
+                    audit.SetActor(owner.Id.ToString(), owner.Role == UserRole.Admin ? "admin" : "user");
+                }
+                // @endif
             }
         }
 
@@ -161,6 +174,12 @@ public sealed partial class AuthService(
     public async Task<Result> AdminSetPasswordAsync(AdminSetPasswordBody body, CancellationToken ct)
     {
         var user = await FindByIdAsync(body.UserId, ct);
+        // @if audit
+        if (user is not null)
+        {
+            audit.Set(resource: user.Id.ToString());
+        }
+        // @endif
         return user is null ? Result.Fail(Error.NotFound()) : await SetPasswordAsync(user, body.NewPassword, ct);
     }
     // @if register
@@ -414,6 +433,9 @@ public sealed partial class AuthService(
 
     private async Task<AuthSession> IssueSessionAsync(User user, ClientInfo client, bool? isNewUser, CancellationToken ct)
     {
+        // @if audit
+        audit.SetActor(user.Id.ToString(), user.Role == UserRole.Admin ? "admin" : "user");
+        // @endif
         var refreshToken = Base64Url(RandomNumberGenerator.GetBytes(32));
         var now = time.GetUtcNow();
         var next = new RefreshToken

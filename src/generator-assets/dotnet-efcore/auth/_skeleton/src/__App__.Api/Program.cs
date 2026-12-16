@@ -5,6 +5,10 @@ using __App__.Api.Endpoints.Auth;
 using __App__.Application;
 using __App__.Infrastructure;
 using __App__.Infrastructure.Auth;
+// @if audit
+using __App__.Api.Logging;
+using __App__.Infrastructure.Logging;
+// @endif
 using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,6 +18,9 @@ builder.Services
     .AddInfrastructure(builder.Configuration)
     .AddApi(builder.Configuration)
     .AddAuthModule(builder.Configuration);
+// @if audit
+builder.Services.AddCommonLogging(builder.Configuration);
+// @endif
 
 var app = builder.Build();
 
@@ -26,6 +33,9 @@ var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeader
 forwarded.KnownIPNetworks.Clear();
 forwarded.KnownProxies.Clear();
 app.UseForwardedHeaders(forwarded);
+// @if audit
+app.UseCommonLogging();
+// @endif
 app.UseApi();
 app.MapHealth();
 app.MapEndpoints();

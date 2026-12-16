@@ -22,6 +22,9 @@ public abstract class CrudServiceBase<TEntity, TRow, TCreate, TUpdate, TFilters>
     protected IAppDbContext Db => db;
     protected IServiceHooks<TEntity, TFilters, TCreate, TUpdate, TRow> Hooks => hooks;
 
+    /// <summary>İşlem kaydındaki ad (<c>orders</c> → <c>orders.create</c>); üretilen servis verir. <c>null</c>: yazmalar bildirilmez.</summary>
+    protected virtual string? AuditName => null;
+
     protected abstract DbSet<TEntity> Set { get; }
     protected abstract Expression<Func<TEntity, TRow>> Row { get; }
     /// <summary>Create / update cevabının projeksiyonu. Varsayılan <see cref="Row"/>; populate edilen ilişkilerde id'ye iner.</summary>
@@ -91,6 +94,7 @@ public abstract class CrudServiceBase<TEntity, TRow, TCreate, TUpdate, TFilters>
 
     public virtual async Task<Result<TRow>> CreateAsync(TCreate body, CancellationToken cancellationToken)
     {
+        var write = CrudAudit.Begin(AuditName, "create");
         var entity = MapCreate(body);
         if ((await ApplyCreateRelationsAsync(entity, body, cancellationToken) ?? await CheckRelationsAsync(entity, cancellationToken)
             ?? await CheckUniqueAsync(entity, cancellationToken)) is { } invalid)
@@ -106,11 +110,13 @@ public abstract class CrudServiceBase<TEntity, TRow, TCreate, TUpdate, TFilters>
         Set.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
         await hooks.AfterCreate(entity, cancellationToken);
+        write.Succeeded(entity.Id);
         return Result.Ok(await ReadRowAsync(entity.Id, cancellationToken), Messages.Created);
     }
 
     public virtual async Task<Result<TRow>> UpdateAsync(EntityId id, TUpdate body, CancellationToken cancellationToken)
     {
+        var write = CrudAudit.Begin(AuditName, "update");
         var entity = await ForUpdate(Scope(Set)).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (entity is null)
         {
@@ -131,11 +137,13 @@ public abstract class CrudServiceBase<TEntity, TRow, TCreate, TUpdate, TFilters>
 
         await db.SaveChangesAsync(cancellationToken);
         await hooks.AfterUpdate(entity, cancellationToken);
+        write.Succeeded(id, body);
         return Result.Ok(await ReadRowAsync(entity.Id, cancellationToken), Messages.Updated);
     }
 
     public virtual async Task<Result> DeleteAsync(EntityId id, CancellationToken cancellationToken)
     {
+        var write = CrudAudit.Begin(AuditName, "delete");
         var entity = await ForUpdate(Scope(Set)).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (entity is null)
         {
@@ -151,6 +159,7 @@ public abstract class CrudServiceBase<TEntity, TRow, TCreate, TUpdate, TFilters>
         Set.Remove(entity);
         await db.SaveChangesAsync(cancellationToken);
         await hooks.AfterDelete(entity, cancellationToken);
+        write.Succeeded(id);
         return Result.Ok(Messages.Deleted);
     }
 
