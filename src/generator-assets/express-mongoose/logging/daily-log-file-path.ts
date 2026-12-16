@@ -21,39 +21,21 @@ export function getDailyJobLogFilePathFor(date: Date): string {
   return path.join(logDir(), 'jobs', `${getLocalDateKeyFor(date)}.jsonl`);
 }
 
-/** Cutover öncesi legacy path — yalnızca okuma fallback. */
-export function getLegacyDailyAppLogFilePathFor(date: Date): string {
-  return path.join(process.cwd(), 'system', 'logs', 'app', `${getLocalDateKeyFor(date)}.jsonl`);
-}
-
-export function getLegacyDailyJobLogFilePathFor(date: Date): string {
-  return path.join(process.cwd(), 'system', 'logs', 'jobs', `${getLocalDateKeyFor(date)}.jsonl`);
-}
-
-/**
- * Okuma için: yeni path varsa onu, yoksa legacy `system/logs` dosyasını döner.
- * Yazma her zaman `getDaily*LogFilePathFor` kullanmalı.
- */
+/** Okuma için: günün dosyası varsa yolu, yoksa `null`. */
 export function resolveReadableDailyAppLogFilePathFor(date: Date): string | null {
-  const primary = getDailyAppLogFilePathFor(date);
-  if (fs.existsSync(primary)) return primary;
-  const legacy = getLegacyDailyAppLogFilePathFor(date);
-  if (fs.existsSync(legacy)) return legacy;
-  return null;
+  const file = getDailyAppLogFilePathFor(date);
+  return fs.existsSync(file) ? file : null;
 }
 
 export function resolveReadableDailyJobLogFilePathFor(date: Date): string | null {
-  const primary = getDailyJobLogFilePathFor(date);
-  if (fs.existsSync(primary)) return primary;
-  const legacy = getLegacyDailyJobLogFilePathFor(date);
-  if (fs.existsSync(legacy)) return legacy;
-  return null;
+  const file = getDailyJobLogFilePathFor(date);
+  return fs.existsSync(file) ? file : null;
 }
 
 export function getAppLogsDirs(): string[] {
-  return [path.join(logDir(), 'app'), path.join(process.cwd(), 'system', 'logs', 'app')];
+  return [path.join(logDir(), 'app')];
 }
 
 export function getJobLogsDirs(): string[] {
-  return [path.join(logDir(), 'jobs'), path.join(process.cwd(), 'system', 'logs', 'jobs')];
+  return [path.join(logDir(), 'jobs')];
 }

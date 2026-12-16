@@ -7,8 +7,6 @@ export { resolveLogCategory } from './category-router';
 export {
   getDailyAppLogFilePathFor,
   getDailyJobLogFilePathFor,
-  getLegacyDailyAppLogFilePathFor,
-  getLegacyDailyJobLogFilePathFor,
   resolveReadableDailyAppLogFilePathFor,
   resolveReadableDailyJobLogFilePathFor,
   getAppLogsDirs,
