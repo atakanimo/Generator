@@ -15,6 +15,7 @@ import { injectStore, API } from '@/services/api/api.generated';
 import { restoreSession } from '@/store/thunks/auth.thunk.generated';
 import { resources } from '@/modules/resources.generated';
 import { LoadingOverlay } from '@/components';
+import { APP_CONFIG } from '@/config/app';
 
 const adminDataProvider = createAtaRestProvider({ http: API });
 // `default: { dynamic: 'currentUserId' }` alanları için.
@@ -44,6 +45,7 @@ const AppContent: React.FC = () => {
         t={adminT}
         dateLocale={i18n.language?.startsWith('tr') ? 'tr' : 'en'}
         getCurrentUserId={getCurrentUserId}
+        apiBase={APP_CONFIG.apiPrefix}
       >
         <Router>
           <AppRoutes />

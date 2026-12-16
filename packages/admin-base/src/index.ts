@@ -11,9 +11,11 @@ export * from './data/dataProvider.js';
 export * from './data/restProvider.js';
 export * from './data/resourceApi.js';
 export * from './data/queryClient.js';
+export * from './data/opsApi.js';
 
 export * from './react/context.js';
 export * from './react/hooks.js';
+export * from './react/opsHooks.js';
 
 export { adminBaseTexts, adminBaseTextsEn, humanize, type AdminTextKey, type Translate } from './ui/texts.js';
 export { useAdminTexts, fieldLabelKey } from './ui/useAdminTexts.js';
@@ -39,3 +41,5 @@ export { AdminDashboard, type AdminDashboardProps, type DashboardCard, type Dash
 export { AtaAdminLayout, ATA_DRAWER_WIDTH, ATA_TOOLBAR_HEIGHT, type AtaAdminLayoutProps, type AtaAdminNavItem } from './ui/layout/AtaAdminLayout.js';
 export { AtaAdminPage, AtaAdminFill, ataAdminPageSx, ataAdminScrollPageSx, ataAdminFillSx, type AtaAdminPageProps, type AtaAdminFillProps } from './ui/layout/AtaAdminPage.js';
 export { groupDashboardGraphs } from './ui/dashboard/layout.js';
+export { AtaLogsPage, type AtaLogsPageProps } from './ui/ops/AtaLogsPage.js';
+export { AtaOpsMetrics, type AtaOpsMetricsProps } from './ui/ops/AtaOpsMetrics.js';

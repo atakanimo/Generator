@@ -73,6 +73,13 @@ function actionConfig(opts: RequestOptions | undefined, url: string, body: Recor
   return { ...writeConfig(opts), method: 'POST', url, data, ...(headers ? { headers } : {}) };
 }
 
+/** Boş sorgu parametreleri (`undefined`, `null`, `''`) gönderilmez; hepsi boşsa `undefined`. */
+export function compactParams(params?: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (!params) return undefined;
+  const entries = Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== '');
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
 /** Sözleşmedeki endpoint setini (§2) host axios'u üzerinden çağıran `DataProvider`. */
 export function createAtaRestProvider({ http }: AtaRestProviderOptions): DataProvider {
   // Host interceptor AxiosResponse yerine `LocalResponse` döndürür.
@@ -122,6 +129,9 @@ export function createAtaRestProvider({ http }: AtaRestProviderOptions): DataPro
         responseType: 'blob'
       });
       return readExportResponse(res, `${resource.name}.csv`);
+    },
+    get<T>(url: string, params?: Record<string, unknown>, opts?: RequestOptions) {
+      return send<T>({ ...readConfig(opts), method: 'GET', url, params: compactParams(params) });
     }
   };
 }

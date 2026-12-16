@@ -54,4 +54,9 @@ export interface DataProvider {
   fileUrl(resource: ResourceRef, id: Id, params?: FileUrlParams, opts?: RequestOptions): Promise<string | null>;
   /** CSV export (`operations` `export` içeriyorsa). */
   exportCsv(resource: ResourceRef, body: ExportBody, opts?: RequestOptions): Promise<ExportFile>;
+  /**
+   * Resource dışı okuma ucu (`GET url?params`), zarfın `data`'sı döner. Ortak log / metrik ekranları
+   * (`AtaLogsPage`, `AtaOpsMetrics`) bunu kullanır; yoksa o ekranlara `http` verilir.
+   */
+  get?<T>(url: string, params?: Record<string, unknown>, opts?: RequestOptions): Promise<T>;
 }

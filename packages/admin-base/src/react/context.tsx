@@ -12,6 +12,8 @@ interface AtaAdminContextValue {
   resources: ReadonlyMap<string, AnyResource>;
   t: Translate;
   getCurrentUserId?: () => string | null | undefined;
+  /** Ortak log / metrik uçlarının kökü (`{api}`), ör. `/api` ya da `/api/v1`. */
+  apiBase?: string;
 }
 
 const AtaAdminContext = createContext<AtaAdminContextValue | null>(null);
@@ -28,6 +30,11 @@ export interface AtaAdminProviderProps {
   queryClient?: QueryClient;
   /** Oturumdaki kullanıcının id'si: `default: { dynamic: 'currentUserId' }` alanları için. */
   getCurrentUserId?: () => string | null | undefined;
+  /**
+   * API kökü (`{api}`): `AtaLogsPage` / `AtaOpsMetrics` `{api}/admin/logs` … uçlarını buradan çağırır.
+   * Express / .NET `/api` (varsayılan), Python `/api/v1`. Ekran prop'u (`apiBase`) bunu ezer.
+   */
+  apiBase?: string;
   children: ReactNode;
 }
 
@@ -42,11 +49,11 @@ function toRegistry(resources: readonly AnyResource[]): ReadonlyMap<string, AnyR
   return registry;
 }
 
-export function AtaAdminProvider({ dataProvider, resources, t, dateLocale, queryClient, getCurrentUserId, children }: AtaAdminProviderProps) {
+export function AtaAdminProvider({ dataProvider, resources, t, dateLocale, queryClient, getCurrentUserId, apiBase, children }: AtaAdminProviderProps) {
   const [client] = useState(() => queryClient ?? createAdminQueryClient());
   const value = useMemo(
-    () => ({ dataProvider, resources: toRegistry(resources), t: t ?? fallbackTranslate, getCurrentUserId }),
-    [dataProvider, resources, t, getCurrentUserId]
+    () => ({ dataProvider, resources: toRegistry(resources), t: t ?? fallbackTranslate, getCurrentUserId, apiBase }),
+    [dataProvider, resources, t, getCurrentUserId, apiBase]
   );
 
   return (

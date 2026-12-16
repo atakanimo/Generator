@@ -17,11 +17,11 @@ Hepsi K (bir kez yazılır, sonra kullanıcının); `modules/resources.generated
 | --- | --- |
 | `package.json`, `vite.config.ts`, `tsconfig*.json`, `eslint.config.js`, `.prettierrc` | React 19, Vite 7, MUI 7, admin-base (`packages/admin-base` sürümü), `@` takma adı, peer `dedupe`, `/api` proxy |
 | `.env.development`, `.env.example` | `VITE_API_PROXY` (dev), `VITE_API_BASE_URL` (prod), `VITE_APP_ENV` |
-| `src/config/app.ts` | Tema anahtarı (`storage.themeMode`), ana sayfa (`homePath`); panel adı i18n'de (`common.name`) |
-| `src/App.tsx` | Redux `Provider`, `ThemeProvider`, `AtaAdminProvider` (rest provider, `t`, tarih dili, `getCurrentUserId`), router, loading, toast |
-| `src/routes/` | `routes.ts`: menü sırası (Dashboard, `createAdminRoutes(resources)`); `ProtectedRoute` |
+| `src/config/app.ts` | Tema anahtarı (`storage.themeMode`), ana sayfa (`homePath`), API kökü (`apiPrefix` = `__API_PREFIX__`); panel adı i18n'de (`common.name`) |
+| `src/App.tsx` | Redux `Provider`, `ThemeProvider`, `AtaAdminProvider` (rest provider, `t`, tarih dili, `getCurrentUserId`, `apiBase`), router, loading, toast |
+| `src/routes/` | `routes.ts`: menü sırası (Dashboard, `createAdminRoutes(resources)`, Metrikler, Loglar); `ProtectedRoute` |
 | `src/layout/MainLayout.tsx` | `AtaAdminLayout` (ortam etiketi, sürüm, dil / tema, çıkış) |
-| `src/pages/` | Login (`AtaLoginPage`), Dashboard (`AdminDashboard`); tema ve dil üst bardaki düğmelerden |
+| `src/pages/` | Login (`AtaLoginPage`), Dashboard (`AdminDashboard`), Metrics (`AtaOpsMetrics`), SystemLogs (`AtaLogsPage`; klasör adı `Logs` değil: `.gitignore`'daki `logs` onu dışlar): ortak uçlar `docs/backend/logging.md` §7; tema ve dil üst bardaki düğmelerden |
 | `src/store/` | `theme` (mod tarayıcıda saklanır, çekmece), `auth` (login / me / logout thunk'ları, access + refresh token, "beni hatırla"), `common` (global loading) |
 | `src/services/api/` | ortak http katmanı (`index.ts` interceptor: token, loading, `uiMessage` / hata toast'u, 401 → tek seferlik refresh, olmazsa çıkış; `hooks.ts`, `auth.ts`, `platform.ts`). `services/auth.service.ts` auth istisnası |
 | `src/hooks/`, `src/theme/`, `src/i18n/`, `src/components/`, `src/helper/`, `src/types/`, `src/utils/` | SharedFrame admin ile aynı |

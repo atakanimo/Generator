@@ -1,6 +1,8 @@
-import { Dashboard as DashboardIcon } from '@mui/icons-material';
+import { Dashboard as DashboardIcon, Insights as InsightsIcon, ReceiptLong as ReceiptLongIcon } from '@mui/icons-material';
 import { createAdminRoutes } from '@atakanimo/ata-admin-base';
 import Dashboard from '@/pages/Dashboard';
+import Logs from '@/pages/SystemLogs';
+import Metrics from '@/pages/Metrics';
 import { resources } from '@/modules/resources.generated';
 
 /** Menü başlığı: kaynaklar `admin.<resource>.title`, elle yazılan sayfalar `common.<text>`. */
@@ -24,5 +26,8 @@ export type RouteObject = {
 export const ProtectedRoutes: RouteObject[] = [
   { id: 'dashboard', text: 'dashboard', path: '/dashboard', element: Dashboard, icon: DashboardIcon, isProtected: true },
   // Generator'ın ürettiği kaynaklar: `modules/resources.generated.ts`
-  ...createAdminRoutes(resources).map(route => ({ ...route, titleKey: route.text, defaultTitle: route.defaultValue }))
+  ...createAdminRoutes(resources).map(route => ({ ...route, titleKey: route.text, defaultTitle: route.defaultValue })),
+  // Ortak ekranlar (@atakanimo/ata-admin-base): teknik loglar ve operasyon metrikleri; başlıklar `ataAdmin.*`.
+  { id: 'metrics', text: 'metrics', titleKey: 'ataAdmin.metricsTitle', defaultTitle: 'Metrikler', path: '/metrics', element: Metrics, icon: InsightsIcon, isProtected: true },
+  { id: 'logs', text: 'logs', titleKey: 'ataAdmin.logsTitle', defaultTitle: 'Loglar', path: '/logs', element: Logs, icon: ReceiptLongIcon, isProtected: true }
 ];

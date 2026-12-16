@@ -5,5 +5,7 @@ export const APP_CONFIG = {
     themeMode: '__app__.theme_mode'
   },
   /** Girişten sonra ve bilinmeyen yollarda açılan sayfa. */
-  homePath: '/dashboard'
+  homePath: '/dashboard',
+  /** API kökü (`{api}`): ortak Loglar / Metrikler ekranları `{api}/admin/logs`, `{api}/admin/metrics/...` çağırır. */
+  apiPrefix: '__API_PREFIX__'
 } as const;

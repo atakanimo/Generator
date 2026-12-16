@@ -56,3 +56,14 @@ Alpha ve Varlık360 ana sayfa: birkaç sayı kartı, tam genişlik trafik grafi�
 SharedFrame: kullanıcı kartı ve Hangfire iş tablosu. Trafik grafiği geçilmez; istek günlüğü yoktur, bu yüzden aralık düğmesi de görünmez.
 
 `/metrics` sayfaları bu bileşene bağlanmaz.
+
+## Ortak log ve metrik ekranları (0.1.16)
+
+Uçlar ve JSON: Generator [`docs/backend/logging.md`](../../../docs/backend/logging.md) §7. İki ekran `AtaAdminProvider` içinde durur.
+
+| Bileşen | İçerik |
+| --- | --- |
+| `AtaLogsPage` | Kategori (`app` / `jobs`), gün (`{api}/admin/logs/dates`), seviye, event, arama (`q`), sunucu sayfalaması, satır ayrıntısı (tüm alanlar + `meta` JSON). `detailActions(row, close)` ayrıntıya düğme ekler (ör. IP engelle). `title={false}` sekme içinde başlığı gizler. |
+| `AtaOpsMetrics` | Trafik grafiği (aralık `1h` / `2h` / `7d` / `1mo`; istek, 5xx, yavaş), bugünkü toplam / hata oranı / p95 / yavaş sayısı, en yavaş 10 istek, kullanıcı sayıları (sağlayıcı dağılımı: e-posta / Google / Apple). Projeye özgü kartlar `cards` (KPI şeridine) ya da `children` (altına). `onRefresh` projenin kendi sorgularını yeniler. |
+
+API kökü (`{api}`): `AtaAdminProvider apiBase` (varsayılan `/api`; Python `/api/v1`) ya da ekran prop'u `apiBase`. İstek `dataProvider.get` ile gider (`createAtaRestProvider` sağlar); özel provider'da ekrana `http` verilir. Sorgular tek başına da kullanılabilir: `useAtaLogDates`, `useAtaLogs`, `useAtaTrafficMetrics`, `useAtaUserMetrics`.

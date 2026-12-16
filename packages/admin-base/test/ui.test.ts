@@ -248,3 +248,12 @@ describe('login', () => {
     expect(Object.keys(adminBaseTextsEn.ataAdmin).sort()).toEqual(Object.keys(adminBaseTexts.ataAdmin).sort());
   });
 });
+
+describe('kullanıcı metrikleri', () => {
+  it('sağlayıcı dağılımı kartlarının TR / EN metni var', () => {
+    for (const key of ['metricsUsersPassword', 'metricsUsersGoogle', 'metricsUsersApple'] as const) {
+      expect(adminBaseTexts.ataAdmin[key]).toBeTruthy();
+      expect(adminBaseTextsEn.ataAdmin[key]).toBeTruthy();
+    }
+  });
+});
