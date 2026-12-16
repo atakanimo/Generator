@@ -3,6 +3,7 @@ import pinoPretty from 'pino-pretty';
 import { getRequestContext } from '@utils/requestContext';
 import { getJobLogContext } from './job-log-context';
 import { createJsonlLogDestination } from './jsonl-log-destination';
+import { serviceName } from './log-record';
 
 const level = (process.env.LOG_LEVEL ?? 'info').toLowerCase();
 const isDev = process.env.NODE_ENV !== 'production';
@@ -29,7 +30,7 @@ const logDestination = streams.length === 1 ? jsonlDestination : pino.multistrea
 export const appLogger = pino(
   {
     level,
-    base: { service: 'varlik-backend' },
+    base: { service: serviceName() },
     timestamp: pino.stdTimeFunctions.isoTime
   },
   logDestination

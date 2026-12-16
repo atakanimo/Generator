@@ -1,35 +1,32 @@
 /**
- * HTTP log öncesi redaksiyon (tasks §10.6).
- * - Anahtarlar (küçük harf): password, token*, authorization*, otp*, secret*, api*key*, idToken, identityToken, refreshToken, accessToken, creditCard, cvv, iban
- * - `email`: maske (ilk harf + domain)
- * - `fcmTokens` / `fcmToken`: uzunluk özeti
- * - Derinlik / boyut sınırı (aşırı büyük gövdeyi keser)
+ * Log maskeleme (docs/backend/logging.md "Maskeleme"); Python `core/logging/sanitize.py` ve .NET `LogSanitizer` aynı kuralı
+ * uygular. Anahtar adı (harf duyarsız) bunlardan birini içeriyorsa değer gizlenir; `fcmToken` bu listeden önce ele alınır.
  */
-const SENSITIVE_KEY = new Set(
-  [
-    'password',
-    'oldpassword',
-    'newpassword',
-    'currentpassword',
-    'token',
-    'accesstoken',
-    'refreshtoken',
-    'authorization',
-    'idtoken',
-    'identitytoken',
-    'otpcode',
-    'otp',
-    'secret',
-    'apikey',
-    'api_key',
-    'privatekey',
-    'creditcard',
-    'cvv',
-    'iban',
-    'creditcardnumber'
-  ].map(k => k.toLowerCase())
-);
+const SENSITIVE_PARTS = [
+  'password',
+  'passwd',
+  'secret',
+  'token',
+  'otp',
+  'apikey',
+  'api_key',
+  'api-key',
+  'privatekey',
+  'private_key',
+  'authorization',
+  'cookie',
+  'creditcard',
+  'credit_card',
+  'cvv',
+  'iban'
+];
 
+function keyIsSensitive(key: string): boolean {
+  const lowered = key.toLowerCase();
+  return SENSITIVE_PARTS.some(part => lowered.includes(part));
+}
+
+const REDACTED = '[redacted]';
 const MAX_DEPTH = 8;
 const MAX_ARRAY = 30;
 const MAX_STRING = 2000;
@@ -68,20 +65,20 @@ function sanitizeValue(value: unknown, depth: number): unknown {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
     const lk = k.toLowerCase();
-    if (SENSITIVE_KEY.has(lk)) {
-      out[k] = '[redacted]';
-      continue;
-    }
-    if (lk === 'email' && typeof v === 'string') {
-      out[k] = maskEmail(v);
-      continue;
-    }
     if ((lk === 'fcmtokens' || lk === 'fcmtoken') && Array.isArray(v)) {
       out[k] = `[${v.length} fcm tokens]`;
       continue;
     }
     if (lk === 'fcmtoken' && typeof v === 'string') {
       out[k] = '[fcm token]';
+      continue;
+    }
+    if (keyIsSensitive(k)) {
+      out[k] = REDACTED;
+      continue;
+    }
+    if (lk === 'email' && typeof v === 'string') {
+      out[k] = maskEmail(v);
       continue;
     }
     out[k] = sanitizeValue(v, depth + 1);
@@ -92,4 +89,46 @@ function sanitizeValue(value: unknown, depth: number): unknown {
 /** Query / body JSON log için güvenli kopya. */
 export function sanitizeForLog(value: unknown): unknown {
   return sanitizeValue(value, 0);
+}
+
+/** Bozuk yüzde kodlaması (`%zz`) hata fırlatmaz: ham ad kullanılır. */
+function decodeKey(raw: string): string {
+  try {
+    return decodeURIComponent(raw.replace(/\+/g, ' '));
+  } catch {
+    return raw;
+  }
+}
+
+function hidesUrlParam(key: string): boolean {
+  const lowered = key.toLowerCase();
+  return lowered === 'code' || lowered === 'state' || keyIsSensitive(key);
+}
+
+/** Adı hassas olan route parametresinin (`/rsvp/:token`) yoldaki değerini gizler. */
+export function sanitizePath(path: string, params: Record<string, unknown> | undefined): string {
+  const secrets = Object.entries(params ?? {})
+    .filter(([key, value]) => hidesUrlParam(key) && typeof value === 'string' && value !== '')
+    .map(([, value]) => String(value));
+  if (secrets.length === 0) return path;
+  return path
+    .split('/')
+    .map(segment => (secrets.includes(segment) || secrets.includes(decodeKey(segment)) ? REDACTED : segment))
+    .join('/');
+}
+
+/** URL'nin log hâli: hassas sorgu değerleri ve route parametreleri gizli. */
+export function sanitizeUrl(url: string, params?: Record<string, unknown>): string {
+  const queryAt = url.indexOf('?');
+  if (queryAt < 0) return sanitizePath(url, params);
+  const query = url
+    .slice(queryAt + 1)
+    .split('&')
+    .filter(part => part.length > 0)
+    .map(part => {
+      const rawKey = part.split('=', 1)[0] ?? part;
+      return hidesUrlParam(decodeKey(rawKey)) ? `${rawKey}=${REDACTED}` : part;
+    });
+  const path = sanitizePath(url.slice(0, queryAt), params);
+  return query.length > 0 ? `${path}?${query.join('&')}` : path;
 }

@@ -6,6 +6,7 @@ import { clampListLimit, listOffsetFromPage, paginatedListMeta, type PaginatedLi
 import { getCurrentUserId } from '@utils/requestContext';
 import { resolveCrudProjection, stripHiddenFields } from '@core/services/crud-projection';
 import { applyAuthScope, type CrudAuthScope } from '@core/services/crud-scope';
+import { trackCrud } from '@core/services/crud-audit';
 import { toMergePatch } from '@core/services/merge-patch';
 import { t } from '@helpers';
 
@@ -43,7 +44,17 @@ export type CrudFindErrorMessages = {
 
 export type { CrudAuthScope };
 
+/** Yazılan kaydın id'si, metin. */
+function idOf(data: unknown): string | undefined {
+  const row = data as { id?: unknown; _id?: unknown } | null;
+  const id = row?.id ?? row?._id;
+  return id === undefined || id === null ? undefined : String(id);
+}
+
 export abstract class BaseCrudService<TDoc extends Document & { createdAt?: Date }> {
+  /** İşlem kaydındaki ad (`orders` → `orders.create`); üretilen alt sınıf verir. Yoksa yazmalar bildirilmez. */
+  protected readonly auditName?: string;
+
   /**
    * @param requireAuthUserIdScope Kayıt kapsamı: `true` → auth kullanıcının `userId` kayıtları, `'self'` → kullanıcının
    *   kendi kaydı (`{ _id: authUserId }`, G5), `false` → kapsam yok.
@@ -89,6 +100,10 @@ export abstract class BaseCrudService<TDoc extends Document & { createdAt?: Date
   }
 
   async create(payload: Record<string, unknown>, errorMessages?: { createFailed: string }): Promise<IApiResponse<unknown>> {
+    return trackCrud(this.auditName, 'create', () => this.createRecord(payload, errorMessages), result => ({ resource: idOf(result.data) }));
+  }
+
+  private async createRecord(payload: Record<string, unknown>, errorMessages?: { createFailed: string }): Promise<IApiResponse<unknown>> {
     const createFailed = errorMessages?.createFailed ?? this.defaultMessages.createFailed ?? t('crud.createFailed');
     try {
       const uid = this.requireAuthUserId();
@@ -286,6 +301,21 @@ export abstract class BaseCrudService<TDoc extends Document & { createdAt?: Date
     errorMessages?: { updateFailed: string; notFound?: string; successUiMessage?: string },
     opts?: { allowUserIdInPayload?: boolean }
   ): Promise<IApiResponse<unknown>> {
+    return trackCrud(
+      this.auditName,
+      'update',
+      () => this.updateRecord(id, payload, extraFilter, errorMessages, opts),
+      () => ({ resource: id, fields: Object.keys(payload).sort() })
+    );
+  }
+
+  private async updateRecord(
+    id: string,
+    payload: Record<string, unknown>,
+    extraFilter: FilterQuery<TDoc> = {},
+    errorMessages?: { updateFailed: string; notFound?: string; successUiMessage?: string },
+    opts?: { allowUserIdInPayload?: boolean }
+  ): Promise<IApiResponse<unknown>> {
     const updateFailed = errorMessages?.updateFailed ?? this.defaultMessages.updateFailed ?? t('crud.updateFailed');
     const notFoundMsg = errorMessages?.notFound ?? this.defaultMessages.notFound ?? t('crud.notFound');
     try {
@@ -328,6 +358,15 @@ export abstract class BaseCrudService<TDoc extends Document & { createdAt?: Date
     extraFilter: FilterQuery<TDoc> = {},
     errorMessages?: { deleteFailed: string; notFound?: string; successMessage?: string },
     /** `onDeleted`: called with the deleted record (service `afterDelete`); a throw becomes the response, the delete stays. */
+    opts?: { onDeleted?: (row: Record<string, unknown>) => Promise<void> | void; context?: string }
+  ): Promise<IApiResponse<null>> {
+    return trackCrud(this.auditName, 'delete', () => this.deleteRecord(id, extraFilter, errorMessages, opts), () => ({ resource: id }));
+  }
+
+  private async deleteRecord(
+    id: string,
+    extraFilter: FilterQuery<TDoc> = {},
+    errorMessages?: { deleteFailed: string; notFound?: string; successMessage?: string },
     opts?: { onDeleted?: (row: Record<string, unknown>) => Promise<void> | void; context?: string }
   ): Promise<IApiResponse<null>> {
     const deleteFailed = errorMessages?.deleteFailed ?? this.defaultMessages.deleteFailed ?? t('crud.deleteFailed');

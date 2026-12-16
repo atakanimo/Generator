@@ -4,9 +4,12 @@ import 'dotenv/config';
 import { createApp } from '@/app';
 import { requireJwtSecret } from '@config/env';
 import { connectDB, isMongoConnected } from '@db/connection';
+import { ensureAuditIndexes } from '@core/audit/audit-indexes';
 import { getAppLogger } from '@core/logging/logger';
+import { assertLoggingEnv } from '@core/logging/retention';
 import { seedAuth } from '@modules/auth/auth.seed';
 
+assertLoggingEnv();
 requireJwtSecret();
 
 const port = Number(process.env.PORT ?? 3000);
@@ -22,5 +25,10 @@ void connectDB().then(async () => {
     await seedAuth();
   } catch (error) {
     getAppLogger().error({ err: error, event: 'auth.seed-failed' }, 'İlk admin kurulamadı');
+  }
+  try {
+    await ensureAuditIndexes();
+  } catch (error) {
+    getAppLogger().error({ err: error, event: 'audit.indexes-failed' }, 'İşlem kaydı indexleri kurulamadı');
   }
 });

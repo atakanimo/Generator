@@ -23,6 +23,9 @@ import { Users, type IUsers } from '@modules/users/users.model';
 import { OtpCodes, type OtpPurpose } from './auth.models';
 // @endif
 import { RefreshTokens } from './auth.models';
+// @if audit
+import { setAudit, setAuditActor } from '@core/audit/audit-context';
+// @endif
 import { authHooks } from './auth.hooks';
 
 export interface AuthUser {
@@ -78,6 +81,9 @@ async function withHookFields<T extends object>(user: IUsers, data: T, session: 
 }
 
 async function issueSession(user: IUsers, client: ClientInfo, isNewUser?: boolean): Promise<AuthSession> {
+  // @if audit
+  setAuditActor(String(user._id), user.role);
+  // @endif
   const refreshToken = newRefreshToken();
   await RefreshTokens.create({
     userId: user._id,
@@ -144,7 +150,18 @@ export async function refresh(refreshToken: string, client: ClientInfo): Promise
 
 export async function logout(refreshToken: string | undefined): Promise<IApiResponse<null>> {
   if (refreshToken) {
+    // @if audit
+    const row = await RefreshTokens.findOneAndUpdate(
+      { tokenHash: sha256(refreshToken), revokedAt: null },
+      { $set: { revokedAt: new Date() } }
+    ).exec();
+    if (row?.userId) {
+      const owner = await Users.findById(row.userId).exec();
+      if (owner) setAuditActor(String(owner._id), owner.role);
+    }
+    // @else
     await RefreshTokens.updateOne({ tokenHash: sha256(refreshToken), revokedAt: null }, { $set: { revokedAt: new Date() } }).exec();
+    // @endif
   }
   return SuccessResponse(null, t('auth.loggedOut'));
 }
@@ -172,6 +189,9 @@ export async function adminSetPassword(userId: string, newPassword: string): Pro
   user.passwordHash = await hashPassword(newPassword);
   await user.save();
   await revokeAllSessions(user._id as Types.ObjectId);
+  // @if audit
+  setAudit({ resource: userId });
+  // @endif
   return SuccessResponse(null, t('auth.passwordChanged'));
 }
 // @if register|password-reset

@@ -6,17 +6,19 @@ export function getLocalDateKeyFor(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** `logSystem` / Pino yazma yolu: `logs/app|jobs/YYYY-MM-DD.jsonl` (proje köküne göre). */
+/** `LOG_DIR` (varsayılan `logs`). Mutlak yol olduğu gibi, göreli yol çalışma dizinine göre. */
+export function logDir(): string {
+  const configured = process.env.LOG_DIR?.trim() || 'logs';
+  return path.isAbsolute(configured) ? configured : path.join(process.cwd(), configured);
+}
+
+/** Yazma yolu: `{LOG_DIR}/app|jobs/YYYY-MM-DD.jsonl`. */
 export function getDailyAppLogFilePathFor(date: Date): string {
-  const logsDir = path.join(process.cwd(), 'logs', 'app');
-  const fileName = `${getLocalDateKeyFor(date)}.jsonl`;
-  return path.join(logsDir, fileName);
+  return path.join(logDir(), 'app', `${getLocalDateKeyFor(date)}.jsonl`);
 }
 
 export function getDailyJobLogFilePathFor(date: Date): string {
-  const logsDir = path.join(process.cwd(), 'logs', 'jobs');
-  const fileName = `${getLocalDateKeyFor(date)}.jsonl`;
-  return path.join(logsDir, fileName);
+  return path.join(logDir(), 'jobs', `${getLocalDateKeyFor(date)}.jsonl`);
 }
 
 /** Cutover öncesi legacy path — yalnızca okuma fallback. */
@@ -49,9 +51,9 @@ export function resolveReadableDailyJobLogFilePathFor(date: Date): string | null
 }
 
 export function getAppLogsDirs(): string[] {
-  return [path.join(process.cwd(), 'logs', 'app'), path.join(process.cwd(), 'system', 'logs', 'app')];
+  return [path.join(logDir(), 'app'), path.join(process.cwd(), 'system', 'logs', 'app')];
 }
 
 export function getJobLogsDirs(): string[] {
-  return [path.join(process.cwd(), 'logs', 'jobs'), path.join(process.cwd(), 'system', 'logs', 'jobs')];
+  return [path.join(logDir(), 'jobs'), path.join(process.cwd(), 'system', 'logs', 'jobs')];
 }

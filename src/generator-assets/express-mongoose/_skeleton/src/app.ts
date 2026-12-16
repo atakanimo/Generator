@@ -10,6 +10,8 @@ import {
   requestContextMiddleware,
   requestIdMiddleware
 } from '@middlewares';
+import { auditMiddleware } from '@core/audit/audit.middleware';
+import { requestLogMiddleware } from '@core/audit/request-log.middleware';
 import { createRateLimitMiddleware, trustedProxies } from '@core/rate-limit/rate-limit';
 import authRoutes from '@modules/auth/auth.routes';
 import healthRoutes from '@modules/health/health.routes';
@@ -26,6 +28,8 @@ export function createApp() {
   app.use(corsMiddleware);
   app.use(requestIdMiddleware);
   app.use(requestContextMiddleware);
+  app.use(requestLogMiddleware); // 429 ve gövde hatası da loglansın diye rate limit ve express.json'dan önce
+  app.use(auditMiddleware);
   app.use(i18nMiddleware);
   app.use(createRateLimitMiddleware());
   app.use(express.json({ limit: '1mb' }));

@@ -26,6 +26,12 @@ export type LogRecord = {
   meta?: Record<string, unknown>;
 };
 
+/** `SERVICE_NAME`, yoksa `app`. Logger ve kayıt satırı aynı fonksiyonu kullanır. */
+export function serviceName(): string {
+  const name = process.env.SERVICE_NAME?.trim();
+  return name ? name : 'app';
+}
+
 const LEVEL_BY_NUM: Record<number, LogLevel> = {
   10: 'trace',
   20: 'debug',
@@ -108,7 +114,7 @@ export function normalizeFromPinoLog(raw: Record<string, unknown>): LogRecord {
     level: levelFromPino(raw.level),
     category,
     message,
-    service: typeof raw.service === 'string' ? raw.service : 'varlik-backend',
+    service: typeof raw.service === 'string' ? raw.service : serviceName(),
     requestId: typeof raw.requestId === 'string' ? raw.requestId : null,
     userId: typeof raw.userId === 'string' ? raw.userId : null,
     job: typeof raw.job === 'string' ? raw.job : jobCtx?.jobName ?? null,

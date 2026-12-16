@@ -1,3 +1,8 @@
+/** Başarılı sağlık ucu loglanmaz (container denetimi dosyayı doldurmasın). */
+export function isSuccessfulHealth(url: string, statusCode: number): boolean {
+  return statusCode < 400 && (url.split('?', 1)[0] ?? url).endsWith('/health');
+}
+
 export function formatHttpRequestMessage(method: string, url: string): string {
   return `${method} ${url}`;
 }

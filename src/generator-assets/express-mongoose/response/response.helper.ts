@@ -3,7 +3,8 @@ import type { IApiResponse, IErrorData } from '@core/types/api-contract';
 import { t } from '@helpers';
 import { applyRequestIdToResponse, getRequestContext } from '@utils/requestContext';
 import { getAppLogger } from '@core/logging/logger';
-import { formatHttpResponseMessage } from '@core/logging/http-log-message';
+import { formatHttpResponseMessage, isSuccessfulHealth } from '@core/logging/http-log-message';
+import { sanitizeUrl } from '@core/logging/sanitize';
 import { HandleServiceError } from '@core/errors/error.helper';
 import { ErrorCodes, type ErrorCodeKey } from '@core/errors/error-codes';
 import { toWire } from '@core/response/wire';
@@ -25,8 +26,8 @@ export const AtaResponse = <T>(res: Response, response: IApiResponse<T>, httpSta
   const ctx = getRequestContext();
   const durationMs = ctx?.startedAtMs != null ? Date.now() - ctx.startedAtMs : undefined;
   const method = ctx?.method ?? '?';
-  const url = ctx?.url ?? '?';
-  getAppLogger().info({
+  const url = sanitizeUrl(ctx?.url ?? '?', res.req?.params);
+  if (!isSuccessfulHealth(url, statusCode)) getAppLogger().info({
     event: 'http.response',
     message: formatHttpResponseMessage(method, url),
     method,
@@ -36,8 +37,11 @@ export const AtaResponse = <T>(res: Response, response: IApiResponse<T>, httpSta
     statusCode,
     isSuccess: response.isSuccess,
     errorCode: response.errorData?.code ?? null,
-    durationMs
+    durationMs,
+    ip: ctx?.ip
   });
+  // `requestLogMiddleware` aynı isteği ikinci kez yazmasın.
+  res.locals.httpResponseLogged = true;
   // `traceId` = the request id of the request context (`x-request-id` or generated; `requestIdMiddleware`).
   const traceId = ctx?.requestId;
   res.status(statusCode).json({ ...response, ...(traceId ? { traceId } : {}), data: toWire(response.data) });
