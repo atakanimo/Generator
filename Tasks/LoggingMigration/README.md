@@ -6,7 +6,7 @@
 - [x] **M1** [Varlik360](M1-varlik360.md) (Express): yayında 2026-12-17
 - [x] **M2** [AlphaTerminal](M2-alphaterminal.md) (Python): yayında 2026-12-17
 - [x] **M3** [CeyizDefterim](M3-ceyizdefterim.md) (.NET + Postgres): yayında 2026-12-17
-- [x] **M4** [Log ve trafik ekranlarını ortaklaştırma](M4-ortak-log-ekranlari.md): yayında (SharedFrame hariç)
+- [x] **M4** [Log ve trafik ekranlarını ortaklaştırma](M4-ortak-log-ekranlari.md): yayında (dört proje, 2026-12-17)
 
 M1, M2 ve M3 birbirinden bağımsızdır. SharedFrame geçti. `node scripts/host.mjs logging` Varlik360 ve AlphaTerminal'i bilerek reddeder: ikisinde de elle yazılmış, alanları farklı bir işlem kaydı var. CeyizDefterim'de eski işlem kaydı ve dosya logu yok; komut doğrudan uygulanır, silinecek bir şey yoktur.
 

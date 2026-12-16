@@ -60,5 +60,6 @@ Kalanlar:
 
 - [x] Varlık, Alpha, CeyizDefterim yayında; SharedFrame push edildi, deploy edilmedi: migration'lar `20261216170046_InitialSchema`'da yeniden birleştirildi, canlı veritabanı önce sıfırlanmalı (`SharedFrame/docs/deploy.md`).
 - [x] SharedFrame canlı DB kontrolü (2026-12-17, salt okuma): `__EFMigrationsHistory` zaten yalnız `20261216170046_InitialSchema`; `qr_center_y`, `slot_fonts`, `cover_media_id` ve `audit_logs` var. Canlı şema, yeni migration'dan sıfırdan kurulan şemayla birebir aynı (395 kolon, 113 index, fark yok) → sıfırlama gerekmez. `docs/deploy.md`'deki sıfırlama uyarısı eskidi.
-- [ ] Generator: JSONL yazıcısı silinen günlük klasörünü yeniden oluşturmuyor (Varlık'ta purge sonrası görüldü); üç yığında kontrol edilip düzeltilecek.
-- [ ] Generator reposu commit'lenmedi (admin-base 0.1.16 bu çalışma kopyasından yayınlandı).
+- [x] JSONL yazıcısı: yalnız Express etkileniyordu (açık akış, silinen dosyaya sessizce yazıyordu); en fazla saniyede bir dosya kontrolüyle yeniden açılıyor, testli. Python ve .NET her satırda klasörü kurup dosyayı açtığı için etkilenmiyor. Varlık'a `3035bfc` ile yayınlandı.
+- [x] Generator 12 commit'le push edildi (`a72e570`…`4563726`). Commit'lenmeyen: `tsconfig.node.tsbuildinfo` (derleme çıktısı), `yarn.lock` (yalnız Mac dışı isteğe bağlı paket satırları silinmiş; yerel kurulum artığı).
+- [x] SharedFrame yayında (2026-12-17, `scripts/deploy.sh all`): API "No migrations were applied", konteynerler sağlıklı, JSONL yazılıyor.
