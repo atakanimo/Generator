@@ -12,7 +12,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join, relative } from 'path';
 import { AUTH_MAIL_ENV, AUTH_MODULE_INFO, authUsesMail, type AuthModule } from '../../../shared/authModules.js';
-import { applyAuthBlocks } from '../../utils/authBlocks.js';
+import { applyAuthBlocks, authBlockFlags } from '../../utils/authBlocks.js';
 import type { AuthSeedAdmin } from '../../utils/authSeed.js';
 import { getGeneratorAssetsDir } from '../../utils/templateHelpers.js';
 import { WrittenFile, listFiles, writeOnce } from '../dotnet-efcore/dotnetFiles.js';
@@ -74,20 +74,28 @@ function addEnvKeys(root: string, modules: readonly AuthModule[]): void {
   writeFileSync(path, `${text.replace(/\n*$/, '\n')}${lines.join('\n')}`);
 }
 
+/** Auth asset files for these modules, audit blocks applied. `initial-admin.ts` is not included. */
+export function renderExpressAuthFiles(root: string, app: string, pkg: string, modules: readonly AuthModule[], audit: boolean): { target: string; content: string }[] {
+  const dir = expressAuthAssetsDir();
+  const files: { target: string; content: string }[] = [];
+  for (const file of listFiles(dir)) {
+    const rendered = applyAuthBlocks(readFileSync(file, 'utf8'), authBlockFlags(modules, audit));
+    if (rendered === null) continue;
+    const rel = applyTokens(relative(dir, file), app, pkg);
+    files.push({ target: join(root, rel), content: applyTokens(rendered, app, pkg) });
+  }
+  return files;
+}
+
 export function bootstrapExpressAuth(
   root: string,
   app: string,
   pkg: string,
   modules: readonly AuthModule[],
-  admin: AuthSeedAdmin
+  admin: AuthSeedAdmin,
+  audit: boolean
 ): { files: WrittenFile[] } {
-  const dir = expressAuthAssetsDir();
-  const files: WrittenFile[] = [];
-  for (const file of listFiles(dir)) {
-    const content = applyAuthBlocks(readFileSync(file, 'utf8'), modules);
-    if (content === null) continue;
-    files.push(writeOnce(join(root, applyTokens(relative(dir, file), app, pkg)), applyTokens(content, app, pkg)));
-  }
+  const files = renderExpressAuthFiles(root, app, pkg, modules, audit).map((file) => writeOnce(file.target, file.content));
   files.push(writeOnce(join(root, 'src/seed/initial-admin.ts'), initialAdminFile(admin)));
   addPackages(root, modules);
   addEnvKeys(root, modules);

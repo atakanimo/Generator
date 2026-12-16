@@ -8,10 +8,12 @@ using {{app}}.Application.Common.Services;
 
 namespace {{app}}.Application.{{folder}};
 
+{{#if hasNormal}}
 /// <summary>Normal (mobil) API servisi. Modüle özel metotlar <c>I{{entity}}Service.Custom.cs</c>'te.</summary>
 public partial interface I{{entity}}Service
     : ICrudService<{{entity}}Row, {{entity}}CreateBody, {{entity}}UpdateBody, {{entity}}Filters>;
 
+{{/if}}
 /// <summary>Admin API servisi.</summary>
 {{#if adminOps.export}}
 public partial interface I{{entity}}AdminService

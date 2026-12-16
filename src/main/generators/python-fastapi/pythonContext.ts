@@ -11,6 +11,7 @@
  * Contexts are built for the host's whole module list at once: a reference is checked and populated only when its
  * target is in the list (as in .NET).
  */
+import { auditName } from '../../../shared/commonLogging.js';
 import type { FilterType, NormalizedField, NormalizedModel, NormalizedObjectSubField } from '../../../shared/normalizedModel.js';
 import { adminExportEnabled, resolveAdminOperations, updateNullClears, type NormalOperation } from '../../../shared/normalizedModel.js';
 import { constraintsForField, EMAIL_PATTERN, isNumericEnum } from '../../../shared/fieldConstraints.js';
@@ -137,6 +138,8 @@ export interface PythonModuleContext extends PythonModuleNames {
     mapUpdateDef?: string;
     mapUpdateLines: string[];
   };
+  /** Set with `workspace.logging`: the CRUD base records writes under this name. */
+  auditName: string;
   router: {
     imports: string;
     listDecorator: string;
@@ -530,7 +533,7 @@ function convert(f: PyField, expr: string): string {
   }
 }
 
-function buildModuleContext(pkg: string, info: ModelInfo, infos: Map<string, ModelInfo>): PythonModuleContext {
+function buildModuleContext(pkg: string, info: ModelInfo, infos: Map<string, ModelInfo>, auditOn = false): PythonModuleContext {
   const { model, names, enums, objects, fields } = info;
   const { entity, folder, singular } = names;
   const visible = fields.filter((f) => !f.hidden);
@@ -965,6 +968,7 @@ function buildModuleContext(pkg: string, info: ModelInfo, infos: Map<string, Mod
       mapUpdateDef: mapUpdateLines.length ? pyDef('def map_update', ['self', `body: ${entity}Update`], 'Doc', '    ') : undefined,
       mapUpdateLines
     },
+    auditName: auditOn ? auditName(entity) : '',
     router: {
       imports: routerImports.render(),
       listDecorator: deco('post', '/get-all', page),
@@ -1001,7 +1005,7 @@ function buildModuleContext(pkg: string, info: ModelInfo, infos: Map<string, Mod
   };
 }
 
-export function buildPythonModuleContexts(pkg: string, models: NormalizedModel[]): PythonModuleContext[] {
+export function buildPythonModuleContexts(pkg: string, models: NormalizedModel[], auditOn = false): PythonModuleContext[] {
   const seen = new Map<string, string>();
   const targets = new Map<string, TargetInfo>();
   for (const m of models) {
@@ -1012,5 +1016,5 @@ export function buildPythonModuleContexts(pkg: string, models: NormalizedModel[]
     targets.set(m.entityName, { model: m, names });
   }
   const infos = new Map(models.map((m) => [m.entityName, describeFields(m, targets.get(m.entityName)!.names, targets)]));
-  return models.map((m) => buildModuleContext(pkg, infos.get(m.entityName)!, infos));
+  return models.map((m) => buildModuleContext(pkg, infos.get(m.entityName)!, infos, auditOn));
 }

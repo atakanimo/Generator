@@ -6,6 +6,7 @@
  */
 import { join } from 'path';
 import type { NormalizedModel } from '../../../shared/normalizedModel.js';
+import { readWorkspaceManifest } from '../../utils/manifestSnapshot.js';
 import type { HostDatabase } from '../../../shared/backendDatabase.js';
 import { ensureDotnetHost, writeDotnetRegistries } from './DotnetHostBootstrap.js';
 import { dotnetDbProvider } from './providers/index.js';
@@ -37,12 +38,11 @@ function moduleFiles(root: string, ctx: DotnetModuleContext): WrittenFile[] {
     api: join(layout.projectDir('Api'), 'Endpoints', folder)
   };
   const bodies = [
-    { body: ctx.normal.create, update: false },
-    { body: ctx.normal.update, update: true },
+    ...(ctx.hasNormal ? [{ body: ctx.normal.create, update: false }, { body: ctx.normal.update, update: true }] : []),
     { body: ctx.admin.create, update: false },
     { body: ctx.admin.update, update: true }
   ];
-  const services = [
+  const normalServices = [
     {
       file: `${entity}Service.cs`,
       className: `${entity}Service`,
@@ -52,7 +52,10 @@ function moduleFiles(root: string, ctx: DotnetModuleContext): WrittenFile[] {
       ownership: ctx.ownership,
       exportOn: false,
       ...ctx.normal
-    },
+    }
+  ];
+  const services = [
+    ...(ctx.hasNormal ? normalServices : []),
     {
       file: `${entity}AdminService.cs`,
       className: `${entity}AdminService`,
@@ -64,7 +67,7 @@ function moduleFiles(root: string, ctx: DotnetModuleContext): WrittenFile[] {
       ...ctx.admin
     }
   ];
-  const endpoints = [
+  const normalEndpoints = [
     {
       file: `${entity}Endpoints.cs`,
       className: `${entity}Endpoints`,
@@ -76,7 +79,10 @@ function moduleFiles(root: string, ctx: DotnetModuleContext): WrittenFile[] {
       update: ctx.normal.update.name,
       ops: ctx.ops,
       summary: `Normal (mobil) API: <c>${ctx.route}</c>. normalOperations: ${ctx.normalOperations.join(', ') || '(yok)'}.`
-    },
+    }
+  ];
+  const endpoints = [
+    ...(ctx.hasNormal ? normalEndpoints : []),
     {
       file: `${entity}AdminEndpoints.cs`,
       className: `${entity}AdminEndpoints`,
@@ -120,7 +126,8 @@ function moduleFiles(root: string, ctx: DotnetModuleContext): WrittenFile[] {
  */
 export function generateDotnetModules(root: string, app: string, models: NormalizedModel[], db: HostDatabase): DotnetGenerateResult {
   const provider = dotnetDbProvider(db);
-  const modules = buildDotnetModuleContexts(app, models, provider);
+  const auditOn = readWorkspaceManifest(root)?.workspace?.logging?.audit === true;
+  const modules = buildDotnetModuleContexts(app, models, provider, auditOn);
   const files: WrittenFile[] = ensureDotnetHost(root, app, provider, db.idType);
   for (const ctx of modules) files.push(...moduleFiles(root, ctx));
   files.push(...writeDotnetRegistries(root, app, modules.map(dotnetRegistryModule)));

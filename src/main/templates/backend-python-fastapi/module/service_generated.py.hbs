@@ -18,6 +18,9 @@ if TYPE_CHECKING:
 
 {{{service.serviceClass}}}
     row_model = {{entity}}Row
+{{#if auditName}}
+    audit_name = "{{auditName}}"
+{{/if}}
     filter_fields: ClassVar[Mapping[str, FilterField]] = {
 {{#each service.filterEntries}}
         {{{this}}}

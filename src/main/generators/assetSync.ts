@@ -19,10 +19,12 @@ import { applyAppTokens, dotnetAssetsDir, listFiles } from './dotnet-efcore/dotn
 import { DOTNET_LAYERS, dotnetLayout } from './dotnet-efcore/dotnetLayout.js';
 import { dotnetDbProvider } from './dotnet-efcore/providers/index.js';
 import { renderDotnetAuthFiles } from './dotnet-efcore/DotnetAuthBootstrap.js';
+import { loggingAssetFiles } from './loggingAssets.js';
 import { EXPRESS_CORE_BOOTSTRAP_FILES } from './express-mongoose/expressCoreAssets.js';
 import { applyPythonTokens, pythonAssetsDir } from './python-fastapi/pythonFiles.js';
 import { pythonLayout } from './python-fastapi/pythonLayout.js';
 import { resolveClientPlatformAt } from '../utils/clientPlatform.js';
+import type { BackendDatabase, BackendStack } from '../../shared/backendDatabase.js';
 import { CLIENT_HTTP_ADAPTER, type ClientPlatform } from '../../shared/clientPlatform.js';
 
 export type AssetStack = 'express-mongoose' | 'python-fastapi' | 'dotnet-efcore' | 'client-http';
@@ -71,6 +73,12 @@ function treeEntries(root: string, sourceDir: string, targetDir: string, render:
   return out;
 }
 
+/** Logging layer of a host with `workspace.logging`; nothing otherwise. */
+function loggingEntries(stack: BackendStack, root: string, opts: { pkg?: string; app?: string; database?: BackendDatabase }): AssetEntry[] {
+  if (readWorkspaceManifest(root)?.workspace?.logging?.audit !== true) return [];
+  return loggingAssetFiles(stack, { root, ...opts }).map((file) => ({ ...file, target: join(root, file.rel) }));
+}
+
 function dotnetPlan(root: string): AssetPlan | null {
   const host = findDotnetHost(root);
   if (!host) return null;
@@ -88,10 +96,12 @@ function dotnetPlan(root: string): AssetPlan | null {
     }
   }
   const notes: string[] = [];
+  const workspace = readWorkspaceManifest(root)?.workspace;
   if (existsSync(join(layout.projectDir('Application'), 'Auth', 'AuthService.cs'))) {
-    const modules = readWorkspaceManifest(root)?.workspace?.auth?.modules;
+    const modules = workspace?.auth?.modules;
     if (modules?.length) {
-      for (const file of renderDotnetAuthFiles(root, host.app, db, modules)) {
+      const audit = workspace?.logging?.audit === true;
+      for (const file of renderDotnetAuthFiles(root, host.app, db, modules, audit)) {
         entries.set(file.target, { rel: relative(root, file.target).replace(/\\/g, '/'), target: file.target, content: file.content, createOnly: file.owned });
       }
     } else {
@@ -101,6 +111,7 @@ function dotnetPlan(root: string): AssetPlan | null {
   if (existsSync(join(layout.projectDir('Api'), 'Common', 'EnvelopeExceptionHandler.cs'))) {
     notes.push('Api/Common/EnvelopeExceptionHandler.cs eski, kaldırın: yerini ContractExceptionHandler.cs aldı (WriteEnvelopeAsync → WriteContractAsync).');
   }
+  for (const entry of loggingEntries('dotnet-ef', root, { app: host.app, database: db.database })) entries.set(entry.target, entry);
   return { stack: 'dotnet-efcore', root, entries: [...entries.values()].sort((a, b) => a.rel.localeCompare(b.rel)), notes };
 }
 
@@ -130,6 +141,7 @@ function pythonPlan(root: string): AssetPlan | null {
       notes.push(`Auth dosyaları henüz G değil: 'node scripts/python-host.mjs auth ${root} --app "<Uygulama adı>" --apply' çalıştırılmalı.`);
     }
   }
+  for (const entry of loggingEntries('python-fastapi', root, { pkg: host.pkg })) entries.set(entry.target, entry);
   return { stack: 'python-fastapi', root, entries: [...entries.values()].sort((a, b) => a.rel.localeCompare(b.rel)), notes };
 }
 
@@ -141,7 +153,7 @@ function expressPlan(root: string): AssetPlan | null {
     const target = join(root, file.targetRelativePath);
     return { rel: file.targetRelativePath, target, content: readFileSync(source, 'utf8'), createOnly: file.createOnly };
   });
-  return { stack: 'express-mongoose', root, entries };
+  return { stack: 'express-mongoose', root, entries: [...entries, ...loggingEntries('nodejs-mongoose', root, {})] };
 }
 
 /**

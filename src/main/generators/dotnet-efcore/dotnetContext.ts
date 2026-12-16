@@ -12,9 +12,10 @@ import type {
   NormalizedModel,
   NormalizedObjectSubField
 } from '../../../shared/normalizedModel.js';
-import { NORMAL_OPERATIONS, adminExportEnabled, resolveAdminOperations, updateNullClears } from '../../../shared/normalizedModel.js';
+import { NORMAL_OPERATIONS, adminExportEnabled, normalApiEnabled, requestedNormalOperations, resolveAdminOperations, updateNullClears } from '../../../shared/normalizedModel.js';
 import { constraintsForField, EMAIL_PATTERN, isNumericEnum } from '../../../shared/fieldConstraints.js';
 import { effectiveFilterType } from '../../../shared/fieldFilter.js';
+import { auditName } from '../../../shared/commonLogging.js';
 import { kebabCase, moduleNameFromEntity, pascalCase, pluralize, singularize } from '../../utils/namingUtils.js';
 import type { DotnetRegistryModule } from './DotnetHostBootstrap.js';
 import type { DotnetDbProvider } from './providers/DotnetDbProvider.js';
@@ -131,6 +132,8 @@ export interface DotnetModuleContext {
   ownership?: { kind: 'field' | 'self'; fk?: string; filterProp?: string };
   ops: Record<NormalOperation, boolean>;
   normalAuth: 'anonymous' | 'authenticated';
+  /** `api.normal !== false`; otherwise only the admin service, hooks and endpoints are generated. */
+  hasNormal: boolean;
   hasAdmin: boolean;
   /** Admin endpoints (`api.adminOperations`; `list` always; `export` only when listed, PY12). */
   adminOps: Record<NormalOperation | 'export', boolean>;
@@ -141,6 +144,8 @@ export interface DotnetModuleContext {
   exportModule: string;
   usesSerialization: boolean;
   usesJson: boolean;
+  /** Set with `workspace.logging`: the CRUD base records writes under this name. */
+  auditName: string;
 }
 
 export function dotnetModuleNames(entityName: string) {
@@ -537,7 +542,7 @@ function populateLines(f: DotnetFieldInfo, recordName: string, args: string[], t
   };
 }
 
-function buildModuleContext(app: string, info: ModelInfo, infos: Map<string, ModelInfo>, provider: DotnetDbProvider): DotnetModuleContext {
+function buildModuleContext(app: string, info: ModelInfo, infos: Map<string, ModelInfo>, provider: DotnetDbProvider, auditOn = false): DotnetModuleContext {
   const { model, names, fields, enums, complexTypes } = info;
   const { entity } = names;
   const visible = fields.filter((f) => !isHidden(f));
@@ -765,7 +770,7 @@ function buildModuleContext(app: string, info: ModelInfo, infos: Map<string, Mod
     fields.filter((f) => writable(f, mode) && f.source.access?.adminOnly !== true && !(ownership?.kind === 'field' && f === ownerField));
   const adminFields = (mode: 'create' | 'update') => fields.filter((f) => writable(f, mode));
 
-  const requested = model.api?.normalOperations ?? [...NORMAL_OPERATIONS];
+  const requested = requestedNormalOperations(model.api);
   const allowed = (op: NormalOperation) =>
     ownership ? !(ownership.kind === 'self' && op === 'create') : !['create', 'update', 'delete'].includes(op);
   const normalOperations = requested.filter(allowed);
@@ -830,6 +835,7 @@ function buildModuleContext(app: string, info: ModelInfo, infos: Map<string, Mod
     ops,
     // Default is authenticated (as Express: `moduleApiDetect` → `requiresAuth: true`); anonymous only when asked for.
     normalAuth: model.api?.requiresAuth === false && !writes && !ownership ? 'anonymous' : 'authenticated',
+    hasNormal: normalApiEnabled(model.api),
     hasAdmin: model.api?.admin !== false,
     adminOps: {
       ...(Object.fromEntries(NORMAL_OPERATIONS.map((op) => [op, resolveAdminOperations(model.api).includes(op)])) as Record<NormalOperation, boolean>),
@@ -841,37 +847,37 @@ function buildModuleContext(app: string, info: ModelInfo, infos: Map<string, Mod
       .map((f) => ({ name: f.json, display: f.source.reference!.display! })),
     exportModule: kebabCase(model.entityName),
     usesSerialization: enums.length > 0,
-    usesJson
+    usesJson,
+    auditName: auditOn ? auditName(pascalCase(model.entityName)) : ''
   };
 }
 
 /** Contexts for the host's whole module list (references resolve within it). */
-export function buildDotnetModuleContexts(app: string, models: NormalizedModel[], provider: DotnetDbProvider): DotnetModuleContext[] {
+export function buildDotnetModuleContexts(app: string, models: NormalizedModel[], provider: DotnetDbProvider, auditOn = false): DotnetModuleContext[] {
   const targets = new Map<string, DotnetTargetInfo>();
   for (const model of models) {
     const { entity, folder } = dotnetModuleNames(model.entityName);
     targets.set(model.entityName, { entity, folder, model });
   }
   const infos = new Map(models.map((m) => [m.entityName, describeModel(m, targets, provider)]));
-  return models.map((m) => buildModuleContext(app, infos.get(m.entityName)!, infos, provider));
+  return models.map((m) => buildModuleContext(app, infos.get(m.entityName)!, infos, provider, auditOn));
 }
 
 export function dotnetRegistryModule(ctx: DotnetModuleContext): DotnetRegistryModule {
-  const { entity } = ctx;
+  const { entity, hasNormal } = ctx;
+  const bodies = [...(hasNormal ? [ctx.normal.create, ctx.normal.update] : []), ctx.admin.create, ctx.admin.update];
   return {
     entity,
     folder: ctx.folder,
-    hasNormalEndpoints: true,
+    hasNormalEndpoints: hasNormal,
     hasAdmin: ctx.hasAdmin,
     registrations: [
-      `services.AddScoped<I${entity}Hooks, ${entity}Hooks>();`,
+      ...(hasNormal ? [`services.AddScoped<I${entity}Hooks, ${entity}Hooks>();`] : []),
       `services.AddScoped<I${entity}AdminHooks, ${entity}AdminHooks>();`,
-      `services.AddScoped<I${entity}Service, ${entity}Service>();`,
+      ...(hasNormal ? [`services.AddScoped<I${entity}Service, ${entity}Service>();`] : []),
       `services.AddScoped<I${entity}AdminService, ${entity}AdminService>();`,
       `services.AddSingleton<IValidator<ListBody<${entity}Filters>>, ${entity}ListBodyValidator>();`,
-      ...[ctx.normal.create, ctx.normal.update, ctx.admin.create, ctx.admin.update].map(
-        (b) => `services.AddSingleton<IValidator<${b.name}>, ${b.validator}>();`
-      )
+      ...bodies.map((b) => `services.AddSingleton<IValidator<${b.name}>, ${b.validator}>();`)
     ]
   };
 }

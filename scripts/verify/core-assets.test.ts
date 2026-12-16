@@ -12,6 +12,10 @@ import { applyAuthScope } from '../../src/generator-assets/express-mongoose/serv
 import { toMergePatch } from '../../src/generator-assets/express-mongoose/services/merge-patch.ts';
 import { dateOnlyRangeFilter } from '../../src/generator-assets/express-mongoose/filters/filter-query.helper.ts';
 import { mapListRows, mapOneRow, runAfterWrite } from '../../src/generator-assets/express-mongoose/services/service-hooks.ts';
+import { sanitizeForLog, sanitizePath, sanitizeUrl } from '../../src/generator-assets/express-mongoose/logging/sanitize.ts';
+import { auditResourceId, runWithAuditState, setAudit, skipAudit, type AuditState } from '../../src/generator-assets/express-mongoose/audit/audit-context.ts';
+import { trackCrud } from '../../src/generator-assets/express-mongoose/services/crud-audit.ts';
+import { decideAuditWrite, routeAction } from '../../src/generator-assets/express-mongoose/audit/audit-auth-actions.ts';
 
 const requireFromHost = createRequire(`${process.env.VARLIK360}/package.json`);
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -242,5 +246,131 @@ describe('service-hooks (shared hook contract)', () => {
     const broken = await runAfterWrite(written, () => { throw new Error('boom'); }, 'm.afterCreate');
     assert.equal(broken.isSuccess, false);
     assert.equal(broken.errorData?.message, 'boom');
+  });
+});
+
+
+describe('sanitize (logging)', () => {
+  it('redacts a key that contains password or token, and keeps the fcm summary', () => {
+    const out = sanitizeForLog({ passwordHash: 'secret', resetToken: 'abc', fcmToken: 'xyz', note: 'ok' }) as Record<string, string>;
+    assert.equal(out.passwordHash, '[redacted]');
+    assert.equal(out.resetToken, '[redacted]');
+    assert.equal(out.fcmToken, '[fcm token]');
+    assert.equal(out.note, 'ok');
+  });
+
+  it('masks email and sanitizes url query values', () => {
+    const out = sanitizeForLog({ email: 'ada@example.com' }) as { email: string };
+    assert.equal(out.email, 'a***@example.com');
+    assert.equal(sanitizeUrl('/api/x?token=abc&page=1&code=9'), '/api/x?token=[redacted]&page=1&code=[redacted]');
+  });
+
+  it('keeps a malformed percent encoding instead of throwing (runs in `finish`, a throw would end the process)', () => {
+    assert.equal(sanitizeUrl('/api/x?%zz=1&token=abc'), '/api/x?%zz=1&token=[redacted]');
+    assert.equal(sanitizePath('/api/%zz/abc', { token: 'abc' }), '/api/%zz/[redacted]');
+  });
+
+  it('hides a route parameter with a sensitive name', () => {
+    assert.equal(sanitizeUrl('/api/rsvp/abc?page=1', { token: 'abc' }), '/api/rsvp/[redacted]?page=1');
+    assert.equal(sanitizeUrl('/api/orders/abc', { id: 'abc' }), '/api/orders/abc');
+  });
+});
+
+describe('auditResourceId', () => {
+  it('prefers id, then _id, as text', () => {
+    assert.equal(auditResourceId({ id: 12, _id: 'a' }), '12');
+    assert.equal(auditResourceId({ _id: 'abc' }), 'abc');
+    assert.equal(auditResourceId({ name: 'x' }), undefined);
+  });
+});
+
+describe('decideAuditWrite (T1 section 2)', () => {
+  const base = { method: 'POST', path: '/api/orders/create', statusCode: 200, skipped: false };
+  it('skips non-writes, errors, skipAudit, get-all, export, refresh, and anonymous traffic', () => {
+    assert.equal(decideAuditWrite({ ...base, method: 'GET' }).write, false);
+    assert.equal(decideAuditWrite({ ...base, statusCode: 400 }).write, false);
+    assert.equal(decideAuditWrite({ ...base, statusCode: 401 }).write, false);
+    assert.equal(decideAuditWrite({ ...base, statusCode: 403 }).write, false);
+    assert.equal(decideAuditWrite({ ...base, statusCode: 404 }).write, false);
+    assert.equal(decideAuditWrite({ ...base, skipped: true }).write, false);
+    assert.equal(decideAuditWrite({ ...base, path: '/api/orders/get-all', userId: 'u' }).write, false);
+    assert.equal(decideAuditWrite({ ...base, path: '/api/orders/export', userId: 'u' }).write, false);
+    assert.equal(decideAuditWrite({ ...base, path: '/api/auth/refresh', userId: 'u' }).write, false);
+    assert.equal(decideAuditWrite(base).write, false);
+  });
+  it('writes a reported action, an auth action, or http.METHOD for a signed-in user', () => {
+    assert.deepEqual(decideAuditWrite({ ...base, reportedAction: 'orders.create' }), { write: true, action: 'orders.create' });
+    assert.deepEqual(decideAuditWrite({ ...base, method: 'GET', reportedAction: 'quotes.overview' }), { write: true, action: 'quotes.overview' });
+    assert.equal(decideAuditWrite({ ...base, method: 'GET', reportedAction: 'quotes.overview', statusCode: 404 }).write, false);
+    assert.deepEqual(decideAuditWrite({ ...base, path: '/api/auth/login' }), { write: true, action: 'auth.login' });
+    const approve = { ...base, path: '/api/orders/1/approve', userId: 'u' };
+    assert.deepEqual(decideAuditWrite({ ...approve, route: '/api/orders/:id/approve' }), { write: true, action: 'orders.approve' });
+    assert.deepEqual(decideAuditWrite(approve), { write: true, action: 'http.POST' });
+    assert.equal(decideAuditWrite({ ...approve, route: '/api/orders/:id/approve', userId: undefined }).write, false);
+  });
+  it('routeAction names an endpoint from its route template', () => {
+    assert.equal(routeAction('POST', '/api/users/device'), 'users.device');
+    assert.equal(routeAction('POST', '/api/notifications/admin/:id/actions/read-all'), 'notifications.readAll');
+    assert.equal(routeAction('POST', '/api/v1/admin-crud/event_types/rebuild'), 'eventTypes.rebuild');
+    assert.equal(routeAction('POST', '/api/symbols/claimMissing'), 'symbols.claimMissing');
+    assert.equal(routeAction('PUT', '/api/favorites/:id'), 'favorites.put');
+    assert.equal(routeAction('POST', '/api/:id'), undefined);
+    assert.equal(routeAction('POST', '/api/users/device/'), 'users.device');
+    assert.equal(routeAction('POST', '/api/v1/admin'), undefined);
+    assert.equal(routeAction('POST', ''), undefined);
+  });
+  it('the CRUD base comes after the endpoint and the auth table, and only on writes', () => {
+    const crud = { ...base, userId: 'u', crudAction: 'stocks.update' };
+    assert.deepEqual(decideAuditWrite(crud), { write: true, action: 'stocks.update' });
+    assert.deepEqual(decideAuditWrite({ ...crud, reportedAction: 'orders.approve' }), { write: true, action: 'orders.approve' });
+    assert.deepEqual(decideAuditWrite({ ...crud, path: '/api/auth/register' }), { write: true, action: 'auth.register' });
+    assert.equal(decideAuditWrite({ ...crud, method: 'GET' }).write, false);
+    assert.equal(decideAuditWrite({ ...crud, skipped: true }).write, false);
+  });
+});
+
+describe('trackCrud (shared CRUD base → audit)', () => {
+  const ok = async () => ({ isSuccess: true });
+  const inRequest = async (run: () => Promise<unknown>): Promise<AuditState> => {
+    const state: AuditState = { skipped: false };
+    await runWithAuditState(state, run);
+    return state;
+  };
+  it('reports a successful write with its resource and fields', async () => {
+    const state = await inRequest(() => trackCrud('orders', 'update', ok, () => ({ resource: '1', fields: ['title'] })));
+    assert.deepEqual(state.crud, { action: 'orders.update', resource: '1', fields: ['title'] });
+  });
+  it('a failed write and a module without a name report nothing', async () => {
+    assert.equal((await inRequest(() => trackCrud('orders', 'create', async () => ({ isSuccess: false }), () => ({})))).crud, undefined);
+    assert.equal((await inRequest(() => trackCrud(undefined, 'create', ok, () => ({})))).crud, undefined);
+  });
+  it('a write inside another is part of the outer one; of two in a row the first stays', async () => {
+    const nested = await inRequest(() =>
+      trackCrud('orders', 'create', async () => trackCrud('stocks', 'update', ok, () => ({ resource: 's' })), () => ({ resource: 'o' }))
+    );
+    assert.deepEqual(nested.crud, { action: 'orders.create', resource: 'o' });
+    const row = await inRequest(async () => {
+      await trackCrud('orders', 'create', ok, () => ({ resource: 'o' }));
+      await trackCrud('stocks', 'update', ok, () => ({ resource: 's' }));
+    });
+    assert.equal(row.crud?.action, 'orders.create');
+  });
+  it('a named write inside an unnamed one reports (same on the three stacks)', async () => {
+    const state = await inRequest(() => trackCrud(undefined, 'create', async () => trackCrud('stocks', 'update', ok, () => ({ resource: 's' })), () => ({})));
+    assert.deepEqual(state.crud, { action: 'stocks.update', resource: 's' });
+  });
+  it('the endpoint keeps its own name whether it speaks before or after the write', async () => {
+    for (const before of [true, false]) {
+      const state = await inRequest(async () => {
+        if (before) setAudit({ action: 'orders.approve' });
+        await trackCrud('orders', 'update', ok, () => ({ resource: '1' }));
+        if (!before) setAudit({ action: 'orders.approve' });
+      });
+      assert.equal(state.action, 'orders.approve');
+    }
+    assert.equal((await inRequest(async () => { await trackCrud('orders', 'update', ok, () => ({})); skipAudit(); })).skipped, true);
+  });
+  it('outside a request it only runs the write', async () => {
+    assert.deepEqual(await trackCrud('orders', 'create', ok, () => ({})), { isSuccess: true });
   });
 });

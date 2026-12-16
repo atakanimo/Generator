@@ -14,6 +14,8 @@ import { getTemplatesDir } from '../../utils/templateHelpers.js';
 import { join } from 'path';
 import { findAdminMountPath, findBackendAppFile, findNormalMountPath } from '../../utils/backendAppFile.js';
 import { kebabCase, moduleNameFromEntity } from '../../utils/namingUtils.js';
+import { auditName } from '../../../shared/commonLogging.js';
+import { readWorkspaceManifest } from '../../utils/manifestSnapshot.js';
 import { mergeMongoAuditBackendTemplateFields } from '../../utils/mongoAuditFields.js';
 import { isGeneratorOwnedSource } from '../../utils/generatedFileOwnership.js';
 import { ensureExpressCoreAssets } from './expressCoreAssets.js';
@@ -21,6 +23,7 @@ import {
   NORMAL_OPERATIONS,
   NORMAL_WRITE_OPERATIONS,
   adminExportEnabled,
+  normalApiEnabled,
   resolveAdminOperations,
   type NormalizedModel as V2Model,
   type NormalOperation
@@ -185,11 +188,16 @@ export class BackendGenerator extends BaseGenerator {
         fieldCount: normalizedModel.fields.length
       });
       const normalApi = this.resolveNormalApi(normalizedModel);
+      const hasNormal = normalApiEnabled(normalizedModel.source.api);
+      const auditOn = readWorkspaceManifest(this.projectRoot)?.workspace?.logging?.audit === true;
       const templateData = {
         entityName: normalizedModel.pascalName,
+        /** Set with `workspace.logging`: the CRUD base records writes under this name. */
+        auditName: auditOn ? auditName(normalizedModel.pascalName) : '',
         fields: mergeMongoAuditBackendTemplateFields(this.sourceType, this.toTemplateFields(normalizedModel)),
         isProtectedRoute: this.isProtectedRoute,
         isAdminUser: this.isAdminUser,
+        hasNormal,
         ...normalApi,
         entityNameLower: normalizedModel.camelName,
         camelEntityName: normalizedModel.camelName,
@@ -201,10 +209,11 @@ export class BackendGenerator extends BaseGenerator {
       // Generate files in parallel
       this.logInfo('Generation queue created', { step: 'queue-creation' });
       // P5 #24: with no normal operation a new model gets no normal route file; an existing one keeps its custom routes.
-      const normalRouteWanted = normalApi.hasNormalOps === true || this.normalRouteFileExists(moduleName);
+      const normalRouteWanted = hasNormal && (normalApi.hasNormalOps === true || this.normalRouteFileExists(moduleName));
       const files = this.generateBackendFiles(templateData, {
         entityNameLower: normalizedModel.camelName,
         moduleName,
+        hasNormal,
         normalRouteWanted
       });
 
@@ -272,7 +281,7 @@ export class BackendGenerator extends BaseGenerator {
    */
   private generateBackendFiles(
     templateData: Record<string, unknown>,
-    names: { entityNameLower: string; moduleName: string; normalRouteWanted: boolean }
+    names: { entityNameLower: string; moduleName: string; hasNormal: boolean; normalRouteWanted: boolean }
   ): Record<string, string> {
     const files: Record<string, string> = {};
 
@@ -324,7 +333,7 @@ export class BackendGenerator extends BaseGenerator {
     return safePathExists(join(this.projectRoot, 'src', 'modules', moduleName, `${moduleName}.routes.ts`));
   }
 
-  private createArtifactManifest(names: { entityNameLower: string; moduleName: string; normalRouteWanted: boolean }): ArtifactConfig[] {
+  private createArtifactManifest(names: { entityNameLower: string; moduleName: string; hasNormal: boolean; normalRouteWanted: boolean }): ArtifactConfig[] {
     const moduleDir = join(this.projectRoot, 'src', 'modules', names.moduleName);
     const fileBase = names.moduleName;
     return [
@@ -363,7 +372,7 @@ export class BackendGenerator extends BaseGenerator {
         templateCandidates: ['express-mongoose/service', 'service'],
         outputDir: moduleDir,
         outputFileName: `${fileBase}.service.ts`,
-        enabled: this.selectedFiles.service ?? true,
+        enabled: names.hasNormal && (this.selectedFiles.service ?? true),
         buildTemplateData: baseTemplateData => {
           const needsMongooseDocumentLean = this.resolveNeedsMongooseDocumentLean(moduleDir, fileBase);
           const computed = (baseTemplateData.normalizedModel as BeModelContext | undefined)?.fields.filter(f => f.isComputed).map(f => f.name);
@@ -382,7 +391,7 @@ export class BackendGenerator extends BaseGenerator {
         outputDir: moduleDir,
         outputFileName: `${fileBase}.hooks.ts`,
         enabled:
-          ((this.selectedFiles.service ?? true) || (this.isAdminUser && (this.selectedFiles.serviceAdmin ?? true))) &&
+          ((names.hasNormal && (this.selectedFiles.service ?? true)) || (this.isAdminUser && (this.selectedFiles.serviceAdmin ?? true))) &&
           this.servicesAreGeneratorOwned(moduleDir, fileBase)
       },
       {

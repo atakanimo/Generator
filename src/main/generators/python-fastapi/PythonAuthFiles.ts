@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { dirname, join, relative } from 'path';
 import type { AuthModule } from '../../../shared/authModules.js';
-import { applyAuthBlocks } from '../../utils/authBlocks.js';
+import { applyAuthBlocks, authBlockFlags } from '../../utils/authBlocks.js';
 import { withOnceHeader } from '../../utils/generatedFileOwnership.js';
 import { listFiles, type WrittenFile } from '../dotnet-efcore/dotnetFiles.js';
 import { applyPythonTokens, pythonAssetsDir } from './pythonFiles.js';
@@ -52,7 +52,7 @@ export interface PythonAuthFile {
 }
 
 /** `retired`: G files of modules that are off (removed from the host when they carry the header). */
-export function renderPythonAuthFiles(root: string, pkg: string, app: string, modules: readonly AuthModule[]): { files: PythonAuthFile[]; retired: string[] } {
+export function renderPythonAuthFiles(root: string, pkg: string, app: string, modules: readonly AuthModule[], audit: boolean): { files: PythonAuthFile[]; retired: string[] } {
   const dir = join(pythonAssetsDir(), 'auth');
   const files: PythonAuthFile[] = [];
   const retired: string[] = [];
@@ -60,7 +60,7 @@ export function renderPythonAuthFiles(root: string, pkg: string, app: string, mo
     const rel = relative(dir, file).replace(/\\/g, '/');
     const target = join(root, applyPythonTokens(rel, pkg));
     const owned = PYTHON_AUTH_OWNED.some((p) => rel === `src/__app__/${p}`);
-    const content = applyAuthBlocks(readFileSync(file, 'utf8'), modules);
+    const content = applyAuthBlocks(readFileSync(file, 'utf8'), authBlockFlags(modules, audit));
     if (content === null) {
       if (!owned) retired.push(target);
       continue;
@@ -75,8 +75,8 @@ export function renderPythonAuthFiles(root: string, pkg: string, app: string, mo
  * Plans (and with `apply` writes) the auth files. A G file without the header is the project's (`skipped-user-owned`),
  * unless its content is already the Generator's: then it gets the header (hosts made before auth G).
  */
-export function syncPythonAuth(root: string, pkg: string, app: string, modules: readonly AuthModule[], apply: boolean): WrittenFile[] {
-  const { files, retired } = renderPythonAuthFiles(root, pkg, app, modules);
+export function syncPythonAuth(root: string, pkg: string, app: string, modules: readonly AuthModule[], apply: boolean, audit: boolean): WrittenFile[] {
+  const { files, retired } = renderPythonAuthFiles(root, pkg, app, modules, audit);
   const changes: WrittenFile[] = [];
   const write = (path: string, content: string) => {
     if (!apply) return;

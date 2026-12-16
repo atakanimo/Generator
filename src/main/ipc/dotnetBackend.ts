@@ -12,7 +12,9 @@ import type { ModelDraft } from '../../shared/modelDraft.js';
 import type { GenerateBackendResult } from '../../shared/ipcTypes.js';
 import { DATABASE_LABELS, STACK_DATABASES, hostDatabaseError, type HostDatabase } from '../../shared/backendDatabase.js';
 import { mergeModel } from '../../shared/modelMerge.js';
-import { buildAuthUsersModel, lockAuthUsersModel, normalizeAuthModules, type AuthBootstrapOptions } from '../../shared/authModules.js';
+import { buildAuthUsersModel, normalizeAuthModules, type AuthBootstrapOptions } from '../../shared/authModules.js';
+import { buildAuditLogsModel, lockSystemModels } from '../../shared/commonLogging.js';
+import { bootstrapDotnetLogging } from '../generators/dotnet-efcore/DotnetLoggingBootstrap.js';
 import { buildAuthSeedAdmin } from '../utils/authSeed.js';
 import { generateDotnetModules } from '../generators/dotnet-efcore/DotnetEfGenerator.js';
 import { bootstrapDotnetAuth } from '../generators/dotnet-efcore/DotnetAuthBootstrap.js';
@@ -110,8 +112,7 @@ export function resolveDotnetHostDatabase(host: DotnetHost): HostDatabase {
 export function generateDotnetBackend(projectPath: string, input: NormalizedModel): GenerateBackendResult & { filePath?: string } {
   try {
     const host = requireHost(projectPath);
-    const auth = getWorkspacePreferences(host.root)?.auth;
-    const schema = auth ? lockAuthUsersModel(input, auth.modules) : input;
+    const schema = lockSystemModels(input, getWorkspacePreferences(host.root));
     const own = dotnetEntityPath(host, schema.entityName);
     const models = loadDotnetModels(host).filter((m) => m.path !== own && m.model.entityName !== schema.entityName).map((m) => m.model);
     const result = generateDotnetModules(host.root, host.app, [...models, schema], resolveDotnetHostDatabase(host));
@@ -143,8 +144,7 @@ export function writeDotnetModel(projectPath: string, draft: ModelDraft): { succ
   try {
     const host = requireHost(projectPath);
     // The auth fields of `Users` stay as the auth layer expects (docs/backend/auth.md).
-    const auth = getWorkspacePreferences(host.root)?.auth;
-    const model = auth ? lockAuthUsersModel(draft.model, auth.modules) : draft.model;
+    const model = lockSystemModels(draft.model, getWorkspacePreferences(host.root));
     const filePath = dotnetEntityPath(host, model.entityName);
     const stash = writeWorkspaceManifestUpdate(host.root, {
       event: 'stash',
@@ -193,14 +193,17 @@ export async function bootstrapDotnetProject(
     const modules = normalizeAuthModules(auth.modules);
     const admin = buildAuthSeedAdmin(auth.admin);
     const result = bootstrapDotnetHost(root, app, db);
-    const authFiles = bootstrapDotnetAuth(root, app, db, modules, admin);
+    const authFiles = bootstrapDotnetAuth(root, app, db, modules, admin, true);
+    const loggingFiles = bootstrapDotnetLogging(root, app, db.database);
     writeWorkspaceManifestUpdate(root, {
       event: 'workspace',
-      workspace: { backendStack: 'dotnet-ef', database: db.database, idType: db.idType, auth: { modules } }
+      workspace: { backendStack: 'dotnet-ef', database: db.database, idType: db.idType, auth: { modules }, logging: { audit: true } }
     });
     const users = writeDotnetModel(root, { model: buildAuthUsersModel(modules) });
     if (!users.success) return { success: false, error: `Users modeli üretilemedi: ${users.error}` };
-    const created = [...result.files, ...authFiles.files].filter((f) => f.action === 'created');
+    const auditLogs = writeDotnetModel(root, { model: buildAuditLogsModel() });
+    if (!auditLogs.success) return { success: false, error: `AuditLogs modeli üretilemedi: ${auditLogs.error}` };
+    const created = [...result.files, ...authFiles.files, ...loggingFiles.files].filter((f) => f.action === 'created');
     return { success: true, files: created.map((f) => toProjectRelativePath(root, f.path)) };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : 'Unknown error' };

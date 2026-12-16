@@ -34,6 +34,7 @@ await build({
       name: 'stub-error-helper',
       setup(api) {
         api.onResolve({ filter: /^@core\/errors\/error\.helper$/ }, () => ({ path: 'error-helper', namespace: 'stub' }));
+        api.onResolve({ filter: /^@core\/services\/crud-audit$/ }, () => ({ path: join(root, 'src/generator-assets/express-mongoose/services/crud-audit.ts') }));
         api.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
           contents:
             'export const HandleServiceError = (error, opts) => ({ isSuccess: false, data: null, uiMessage: null, errorData: { message: String(error?.message ?? error), header: opts?.context ?? "", code: 500 } });',

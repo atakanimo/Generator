@@ -4,13 +4,16 @@
  * (`AdminConfigGenerator`, `adminDir`).
  */
 import { existsSync, readdirSync } from 'fs';
-import { join } from 'path';
+import { dirname, join } from 'path';
 import { ADMIN_BACKEND_DEFAULTS } from '../../shared/adminPanel.js';
 import type { BackendStack } from '../../shared/backendDatabase.js';
-import { bootstrapAdminHost, toAdminPackageName } from '../generators/admin-base/AdminHostBootstrap.js';
-import { toProjectRelativePath } from '../utils/manifestSnapshot.js';
-import { log } from '../utils/logger.js';
+import { AUDIT_LOGS_ENTITY } from '../../shared/commonLogging.js';
 import type { BootstrapProjectResult } from '../../shared/ipcTypes.js';
+import { bootstrapAdminHost, toAdminPackageName } from '../generators/admin-base/AdminHostBootstrap.js';
+import { generateFrontend } from './frontendGenerator.js';
+import { parseBaseUrlFromBackend } from '../utils/backendAppFile.js';
+import { readWorkspaceManifest, toProjectRelativePath } from '../utils/manifestSnapshot.js';
+import { log } from '../utils/logger.js';
 
 /** Panel in an empty (or new) folder; refused when the folder already has a `package.json` or a `src/` folder. */
 export function bootstrapAdminProject(root: string, app: string, stack: BackendStack): BootstrapProjectResult {
@@ -23,9 +26,31 @@ export function bootstrapAdminProject(root: string, app: string, stack: BackendS
     if (existsSync(join(root, 'src')) && readdirSync(join(root, 'src')).length > 0) return { success: false, error: 'Bu klasörde dolu bir src/ klasörü var.' };
     const result = bootstrapAdminHost(root, app.trim(), pkg, backend);
     const created = result.files.filter((f) => f.action === 'created').map((f) => toProjectRelativePath(root, f.path));
-    log(`[admin] bootstrap ${pkg} (${stack}): ${created.length} file(s)`, 'info');
-    return { success: true, package: pkg, files: created };
+    const warning = auditLogsScreen(root);
+    log(`[admin] bootstrap ${pkg} (${stack}): ${created.length} file(s)${warning ? `; ${warning}` : ''}`, 'info');
+    return { success: true, package: pkg, files: created, warning };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : 'Unknown error' };
   }
+}
+
+/**
+ * A panel at `<host>/apps/admin` whose host already has logging gets the AuditLogs screen.
+ * A panel installed on its own is unchanged. A failed config does not fail the install.
+ */
+function auditLogsScreen(panelRoot: string): string | undefined {
+  const normalized = panelRoot.replace(/\\/g, '/').replace(/\/$/, '');
+  if (!normalized.endsWith('/apps/admin')) return undefined;
+  const host = dirname(dirname(panelRoot));
+  const manifest = readWorkspaceManifest(host);
+  if (manifest?.workspace?.logging?.audit !== true) return undefined;
+  const model = manifest.models?.find((row) => row.model.entityName === AUDIT_LOGS_ENTITY)?.model;
+  if (!model) return undefined;
+  try {
+    const generated = generateFrontend(model, panelRoot, host, undefined, parseBaseUrlFromBackend(host) ?? undefined);
+    if (!generated.success) return generated.errors?.[0] ?? 'İşlem kayıtları ekranı üretilemedi';
+  } catch (error) {
+    return error instanceof Error ? error.message : 'İşlem kayıtları ekranı üretilemedi';
+  }
+  return undefined;
 }

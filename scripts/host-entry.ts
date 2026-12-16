@@ -13,3 +13,4 @@ export { CLIENT_PRESETS } from '../src/main/generators/client-redux/clientPreset
 export { resolveClientPlatformAt } from '../src/main/utils/clientPlatform.ts';
 export { loadDotnetModels } from '../src/main/ipc/dotnetBackend.ts';
 export { findDotnetHost } from '../src/main/parsers/dotnet/dotnetHost.ts';
+export { planHostLogging, applyHostLogging } from '../src/main/ipc/commonLogging.ts';

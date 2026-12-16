@@ -199,6 +199,8 @@ export interface NormalizedNestedSchema {
 }
 
 export interface NormalizedApi {
+  /** Normal (mobile) API. `false` → admin-only model: no normal route, service or hooks are generated. */
+  normal?: boolean;
   /** Normal (mobile) API operations. Absent → every operation is requested (pre-P4 behaviour, non-UI callers). */
   normalOperations?: NormalOperation[];
   /** Normal API requires auth (`authMiddleware`); forced on when a write operation is selected. */
@@ -210,6 +212,16 @@ export interface NormalizedApi {
    * (CSV, PY12) only when listed.
    */
   adminOperations?: AdminOperation[];
+}
+
+/** The model has a normal (mobile) API surface; only an explicit `api.normal: false` closes it. */
+export function normalApiEnabled(api: NormalizedApi | undefined): boolean {
+  return api?.normal !== false;
+}
+
+/** Normal operations the model asks for, before the ownership rules. */
+export function requestedNormalOperations(api: NormalizedApi | undefined): readonly NormalOperation[] {
+  return normalApiEnabled(api) ? (api?.normalOperations ?? NORMAL_OPERATIONS) : [];
 }
 
 /** Admin operations a model exposes (`api.adminOperations`, `list` forced); every BE generator and the admin config read this. */
@@ -346,7 +358,7 @@ export function canonicalModel(m: NormalizedModel): NormalizedModel {
       nestedSchemas: m.nestedSchemas?.map(canonicalNested),
       native: sub(m.native, ['modelName', 'collection']),
       ownership: sub(m.ownership, ['kind']),
-      api: sub(m.api, ['normalOperations', 'requiresAuth', 'admin', 'adminOperations']),
+      api: sub(m.api, ['normal', 'normalOperations', 'requiresAuth', 'admin', 'adminOperations']),
       ui: sub(m.ui, ['label', 'titleField'])
     },
     ['schemaVersion', 'entityName', 'fields', 'nestedSchemas', 'nestedTypeName', 'timestamps', 'native', 'ownership', 'api', 'ui']

@@ -4,7 +4,9 @@ import type { FilterQuery } from 'mongoose';
 import type { Get{{entityName}}Filters, I{{entityName}}Input, {{entityName}}ListBody } from './{{moduleName}}.types';
 import type { I{{entityName}}Model } from './{{moduleName}}.model';
 import { build{{entityName}}FilterQuery } from './{{moduleName}}.filters';
+{{#if hasNormal}}
 import { {{camelEntityName}}Crud } from './{{moduleName}}.crud';
+{{/if}}
 {{#if isAdminUser}}
 import { {{camelEntityName}}AdminCrud } from './{{moduleName}}.crud';
 {{/if}}

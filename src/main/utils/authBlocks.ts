@@ -13,20 +13,28 @@ import type { AuthModule } from '../../shared/authModules.js';
 
 const MARKER = /^\s*(?:\/\/|#)\s*@(auth-file|if|else|endif)\b\s*(.*)$/;
 
-function anyOn(expr: string, modules: readonly AuthModule[]): boolean {
+export type AuthBlockFlag = AuthModule | 'audit';
+
+function anyOn(expr: string, flags: readonly AuthBlockFlag[]): boolean {
+  const on = new Set<string>(flags);
   return expr
     .split('|')
     .map((m) => m.trim())
     .filter(Boolean)
-    .some((m) => modules.includes(m as AuthModule));
+    .some((m) => on.has(m));
 }
 
-/** `null` → the file is not written for these modules (`@auth-file` condition false). */
-export function applyAuthBlocks(text: string, modules: readonly AuthModule[]): string | null {
+/** Modules plus `audit` when the host's logging flag is on. */
+export function authBlockFlags(modules: readonly AuthModule[], audit: boolean): readonly AuthBlockFlag[] {
+  return audit ? [...modules, 'audit'] : modules;
+}
+
+/** `null` → the file is not written for these flags (`@auth-file` condition false). */
+export function applyAuthBlocks(text: string, flags: readonly AuthBlockFlag[]): string | null {
   const lines = text.split(/\r?\n/);
   const first = MARKER.exec(lines[0] ?? '');
   if (first?.[1] === 'auth-file') {
-    if (!anyOn(first[2], modules)) return null;
+    if (!anyOn(first[2], flags)) return null;
     lines.shift();
   }
   const out: string[] = [];
@@ -41,7 +49,7 @@ export function applyAuthBlocks(text: string, modules: readonly AuthModule[]): s
     }
     if (m[1] === 'if') {
       const parent = keeping();
-      const cond = anyOn(m[2], modules);
+      const cond = anyOn(m[2], flags);
       stack.push({ keep: parent && cond, parent, cond });
     } else if (m[1] === 'else') {
       const top = stack[stack.length - 1];

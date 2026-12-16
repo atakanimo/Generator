@@ -25,6 +25,9 @@ namespace {{app}}.Application.{{folder}};
 public sealed partial class {{className}}(IAppDbContext db, {{hooks}} hooks{{#if ownership}}, ICurrentUser currentUser{{/if}})
     : CrudServiceBase<{{entity}}, {{entity}}Row, {{create.name}}, {{update.name}}, {{entity}}Filters>(db, hooks), {{iface}}
 {
+{{#if auditName}}
+    protected override string AuditName => "{{auditName}}";
+{{/if}}
     protected override DbSet<{{entity}}> Set => Db.{{folder}};
     protected override Expression<Func<{{entity}}, {{entity}}Row>> Row => {{entity}}Projections.Row;
 {{#if hasListRow}}

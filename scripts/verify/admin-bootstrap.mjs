@@ -22,7 +22,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const keep = process.argv.includes('--keep');
 const install = process.argv.includes('--install');
 const out = join(root, 'scripts/verify/out/admin-bootstrap');
-const varlik = '/Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360';
+const varlik = process.env.VARLIK360 ?? '/Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360';
 
 let failed = 0;
 function check(name, ok, detail = '') {

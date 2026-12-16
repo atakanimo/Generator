@@ -16,6 +16,8 @@
  *       node scripts/verify/regen-varlik360.mjs --core-assets <label> [assetsDir]  (Varlik360 + core assets overwritten → tsc)
  *       node scripts/verify/regen-varlik360.mjs --p5                       (P5: manifest api round trip, detection, new-model route, enum / default)
  *       node scripts/verify/regen-varlik360.mjs --compare reference p1
+ *
+ *       VARLIK360 overrides /Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360.
  */
 import { build } from 'esbuild';
 import { spawnSync } from 'child_process';
@@ -24,7 +26,7 @@ import { dirname, join, relative } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const varlik = '/Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360';
+const varlik = process.env.VARLIK360 ?? '/Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360';
 const regenDir = join(root, 'scripts/verify/out/regen');
 const manifestFixture = join(root, 'scripts/verify/fixtures/varlik360.manifest.v3.json');
 

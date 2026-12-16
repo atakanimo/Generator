@@ -20,7 +20,8 @@ import { log } from './utils/logger.js';
 import { bootstrapDotnetProject, generateDotnetBackend, loadDotnetModelDraft, writeDotnetModel } from './ipc/dotnetBackend.js';
 import { bootstrapExpressProject } from './ipc/expressBackend.js';
 import { readAuthDefaults, writeAuthDefaults } from './ipc/authDefaults.js';
-import { lockAuthUsersModel, type AuthBootstrapOptions } from '../shared/authModules.js';
+import { type AuthBootstrapOptions } from '../shared/authModules.js';
+import { lockSystemModels } from '../shared/commonLogging.js';
 import { bootstrapAdminProject } from './ipc/adminPanel.js';
 import {
   bootstrapPythonProject,
@@ -50,8 +51,8 @@ const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
 /** A host with the shared auth layer keeps the auth fields of `Users` whatever the editor sends (docs/backend/auth.md). */
 function withAuthLock<T extends { entityName: string }>(projectPath: string | undefined, model: T): T {
   if (!projectPath?.trim() || !model?.entityName) return model;
-  const auth = readWorkspaceManifest(projectPath.trim())?.workspace?.auth;
-  return auth ? (lockAuthUsersModel(model as never, auth.modules) as unknown as T) : model;
+  const workspace = readWorkspaceManifest(projectPath.trim())?.workspace;
+  return lockSystemModels(model as never, workspace) as unknown as T;
 }
 
 /** A successful bootstrap keeps its auth choices as the next dialog's defaults (this machine only). */

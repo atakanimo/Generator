@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join, relative } from 'path';
 import type { HostDatabase } from '../../../shared/backendDatabase.js';
 import { authUsesMail, type AuthModule } from '../../../shared/authModules.js';
-import { applyAuthBlocks } from '../../utils/authBlocks.js';
+import { applyAuthBlocks, authBlockFlags } from '../../utils/authBlocks.js';
 import type { AuthSeedAdmin } from '../../utils/authSeed.js';
 import { DOTNET_LAYERS, dotnetLayout } from './dotnetLayout.js';
 import { WrittenFile, applyAppTokens, dotnetAssetsDir, listFiles, writeOnce, writeSharedOnce } from './dotnetFiles.js';
@@ -42,8 +42,8 @@ function collect(dirs: string[]): Map<string, string> {
   return files;
 }
 
-function render(file: string, app: string, modules: readonly AuthModule[]): string | null {
-  const content = applyAuthBlocks(readFileSync(file, 'utf8'), modules);
+function render(file: string, app: string, modules: readonly AuthModule[], audit: boolean): string | null {
+  const content = applyAuthBlocks(readFileSync(file, 'utf8'), authBlockFlags(modules, audit));
   return content === null ? null : applyAppTokens(content, app);
 }
 
@@ -119,7 +119,7 @@ export function isDotnetAuthOwned(rel: string): boolean {
 }
 
 /** Auth layer files of an existing host for its modules (`workspace.auth.modules`); `_skeleton` is not included. */
-export function renderDotnetAuthFiles(root: string, app: string, db: HostDatabase, modules: readonly AuthModule[]): DotnetAuthFile[] {
+export function renderDotnetAuthFiles(root: string, app: string, db: HostDatabase, modules: readonly AuthModule[], audit: boolean): DotnetAuthFile[] {
   const dir = authDir();
   const provider = db.database === 'mongodb' ? 'mongodb' : 'relational';
   const layout = dotnetLayout(root, app);
@@ -127,14 +127,14 @@ export function renderDotnetAuthFiles(root: string, app: string, db: HostDatabas
   for (const layer of DOTNET_LAYERS) {
     const tree = collect([join(dir, layer), join(dir, 'providers', provider, layer)]);
     for (const [rel, file] of [...tree.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-      const content = render(file, app, modules);
+      const content = render(file, app, modules, audit);
       if (content !== null) files.push({ target: join(layout.projectDir(layer), applyAppTokens(rel, app)), content, owned: isDotnetAuthOwned(rel) });
     }
   }
   return files;
 }
 
-export function bootstrapDotnetAuth(root: string, app: string, db: HostDatabase, modules: readonly AuthModule[], admin: AuthSeedAdmin): { files: WrittenFile[] } {
+export function bootstrapDotnetAuth(root: string, app: string, db: HostDatabase, modules: readonly AuthModule[], admin: AuthSeedAdmin, audit: boolean): { files: WrittenFile[] } {
   const dir = authDir();
   const provider = db.database === 'mongodb' ? 'mongodb' : 'relational';
   const layout = dotnetLayout(root, app);
@@ -142,13 +142,13 @@ export function bootstrapDotnetAuth(root: string, app: string, db: HostDatabase,
   for (const layer of DOTNET_LAYERS) {
     const tree = collect([join(dir, layer), join(dir, 'providers', provider, layer)]);
     for (const [rel, file] of [...tree.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-      const content = render(file, app, modules);
+      const content = render(file, app, modules, audit);
       if (content !== null) files.push((isDotnetAuthOwned(rel) ? writeOnce : writeSharedOnce)(join(layout.projectDir(layer), applyAppTokens(rel, app)), content));
     }
   }
   // Skeleton replacements: the host was created a moment ago, these files are still the skeleton's.
   for (const [rel, file] of collect([join(dir, '_skeleton')])) {
-    const content = render(file, app, modules);
+    const content = render(file, app, modules, audit);
     if (content === null) continue;
     const target = join(root, applyAppTokens(rel, app));
     mkdirSync(dirname(target), { recursive: true });

@@ -7,6 +7,8 @@
  *   node scripts/host.mjs generate <host> [Entity] [--dry-run]
  *   node scripts/host.mjs client-auth <host> <uygulama> [--dry-run]   # admin / web / mobil auth katmanı
  *   node scripts/host.mjs client <host> <uygulama> [--dry-run]        # uygulamadaki generated modüller + auth yeniden
+ *   node scripts/host.mjs logging <host>                               # yalnız rapor, hiçbir şey yazmaz
+ *   node scripts/host.mjs logging <host> --apply                       # yazar; diğer komutlar tersine --dry-run kullanır
  *
  * Admin directory: `workspace.frontendPath` when it sits inside the host, otherwise `<host>/apps/admin`.
  * A path that points at another project is ignored. `--dry-run` prints the target and writes nothing.
@@ -23,7 +25,8 @@ const dryRun = flags.includes('--dry-run');
 
 function usage(message) {
   if (message) console.error(message);
-  console.error('Kullanım: node scripts/host.mjs admin-config <host> [Entity] [--dry-run] | generate <host> [Entity] [--dry-run] | client-auth <host> <uygulama> [--dry-run] | client <host> <uygulama> [--dry-run]');
+  console.error('Kullanım: node scripts/host.mjs admin-config <host> [Entity] [--dry-run] | generate <host> [Entity] [--dry-run] | client-auth <host> <uygulama> [--dry-run] | client <host> <uygulama> [--dry-run] | logging <host> [--apply]');
+  console.error('logging varsayılanı rapordur, dosya yazmaz. Yazmak için --apply. Diğer komutlar yazmayı --dry-run ile keser.');
   process.exit(1);
 }
 
@@ -109,8 +112,28 @@ async function client(gen, dir, appArg) {
   if (gen.clientAuthFromManifest(dir)) await clientAuth(gen, dir, appArg);
 }
 
+async function logging(gen, dir) {
+  if (!existsSync(dir)) usage(`Klasör yok: ${dir}`);
+  const apply = flags.includes('--apply');
+  const result = apply ? await gen.applyHostLogging(dir) : await gen.planHostLogging(dir);
+  if (!result.success) usage(result.error || 'Loglama eklenemedi.');
+  const changed = result.files.filter((file) => file.action !== 'unchanged');
+  console.log(`${apply ? 'logging' : 'rapor'} [${result.stack}] ${dir}`);
+  if (changed.length === 0) console.log(apply ? 'Dosya değişmedi.' : 'Yazılacak dosya yok.');
+  for (const file of changed) console.log(`${file.action.padEnd(20)} ${file.path}`);
+  if (result.manual.length) {
+    console.log(apply ? 'Elle:' : 'Elle (uygulansa da):');
+    for (const step of result.manual) console.log(step);
+  }
+}
+
 async function main() {
   if (!command || !dirArg) usage();
+  if (command === 'logging') {
+    if (entityArg) usage('logging komutu varlık adı almaz.');
+    const gen = await loadGenerator();
+    return logging(gen, resolve(dirArg));
+  }
   if (command === 'client-auth' || command === 'client') {
     if (!entityArg) usage();
     const gen = await loadGenerator();

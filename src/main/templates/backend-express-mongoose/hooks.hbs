@@ -4,8 +4,10 @@
 // `mapRows` gets all rows of a list page (or the getOne row) in one call.
 import type { {{entityName}}ServiceHooks } from './{{moduleName}}.types';
 
+{{#if hasNormal}}
 /** Normal (mobile) API service (`{{moduleName}}.service.ts`). */
 export const {{camelEntityName}}Hooks: {{entityName}}ServiceHooks = {};
 
+{{/if}}
 /** Admin API service (`{{moduleName}}.service.admin.ts`). */
 export const {{camelEntityName}}AdminHooks: {{entityName}}ServiceHooks = {};

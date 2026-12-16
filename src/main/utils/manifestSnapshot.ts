@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSy
 import { dirname, join } from 'path';
 import { parseNormalizedModel } from '../ipc/schemaParser.js';
 import { mergeModel, sanitizeFieldRelationMeta } from '../../shared/modelMerge.js';
-import { lockAuthUsersModel } from '../../shared/authModules.js';
+import { lockSystemModels } from '../../shared/commonLogging.js';
 import { NORMALIZED_MODEL_VERSION, canonicalModel, type NormalizedModel } from '../../shared/normalizedModel.js';
 import type { ManifestWorkspacePrefs } from '../../shared/ipcTypes.js';
 import { LEGACY_HOST_DATABASE, hostDatabaseError, type BackendStack, type HostDatabase } from '../../shared/backendDatabase.js';
@@ -224,7 +224,8 @@ function mergeWorkspacePrefs(
       ? { ...prev.selectedBackendFiles, ...next.selectedBackendFiles }
       : prev.selectedBackendFiles,
     features: next.features ? { ...prev.features, ...next.features } : prev.features,
-    clientPlatforms: next.clientPlatforms ? { ...prev.clientPlatforms, ...next.clientPlatforms } : prev.clientPlatforms
+    clientPlatforms: next.clientPlatforms ? { ...prev.clientPlatforms, ...next.clientPlatforms } : prev.clientPlatforms,
+    logging: next.logging !== undefined ? next.logging : prev.logging
   };
 }
 
@@ -235,8 +236,10 @@ export function applyManifestWrite(prev: WorkspaceManifest | null, request: Mani
   if (request.model) {
     const rel = normalizeRelPath(request.model.sourceRelativePath.trim());
     // A host with the shared auth layer keeps the auth fields of `Users` (docs/backend/auth.md).
-    const auth = manifest.workspace?.auth ?? request.workspace?.auth;
-    const schema = auth ? lockAuthUsersModel(request.model.schema, auth.modules) : request.model.schema;
+    const schema = lockSystemModels(request.model.schema, {
+      auth: manifest.workspace?.auth ?? request.workspace?.auth,
+      logging: manifest.workspace?.logging ?? request.workspace?.logging
+    });
     // Stored: fields + UI / API settings; timestamps and the mongoose model name always come from the file.
     const model = canonicalModel({
       schemaVersion: NORMALIZED_MODEL_VERSION,
@@ -245,7 +248,7 @@ export function applyManifestWrite(prev: WorkspaceManifest | null, request: Mani
       nestedSchemas: schema.nestedSchemas?.map(ns => ({ ...ns, fields: ns.fields.map(sanitizeFieldRelationMeta) })),
       ownership: schema.ownership,
       api: schema.api,
-      ui: schema.ui?.label?.trim() ? { label: schema.ui.label.trim() } : undefined
+      ui: { label: schema.ui?.label?.trim() || undefined, titleField: schema.ui?.titleField?.trim() || undefined }
     });
     manifest.models = upsertModels(manifest.models, { sourceRelativePath: rel, model });
   }

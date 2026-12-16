@@ -19,7 +19,7 @@ import { dirname, join, relative } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const varlik = '/Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360';
+const varlik = process.env.VARLIK360 ?? '/Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360';
 const mobile = join(varlik, 'apps/mobile');
 const copy = join(mobile, '.gen-client-check');
 const review = join(root, 'scripts/verify/out/client');

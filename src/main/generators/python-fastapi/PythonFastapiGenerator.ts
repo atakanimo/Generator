@@ -81,13 +81,15 @@ function moduleFiles(root: string, ctx: PythonModuleContext): WrittenFile[] {
  */
 export function generatePythonModules(root: string, pkg: string, models: NormalizedModel[]): PythonGenerateResult {
   if (!isValidPythonPackage(pkg)) throw new Error(`Invalid Python package name (snake_case): ${pkg}`);
-  const modules = buildPythonModuleContexts(pkg, models);
+  const workspace = readWorkspaceManifest(root)?.workspace;
+  const auditOn = workspace?.logging?.audit === true;
+  const modules = buildPythonModuleContexts(pkg, models, auditOn);
   const files: WrittenFile[] = ensurePythonAssets(root, pkg);
   for (const ctx of modules) files.push(...moduleFiles(root, ctx));
   // Auth G files follow `workspace.auth` (hosts without `appName` get it from `python-host.mjs auth`).
-  const auth = readWorkspaceManifest(root)?.workspace?.auth;
+  const auth = workspace?.auth;
   if (auth?.appName && existsSync(join(pythonLayout(root, pkg).packageDir, 'modules', 'auth'))) {
-    files.push(...syncPythonAuth(root, pkg, auth.appName, normalizeAuthModules(auth.modules), true));
+    files.push(...syncPythonAuth(root, pkg, auth.appName, normalizeAuthModules(auth.modules), true, auditOn));
   }
   files.push(...writePythonRegistries(root, pkg, modules.map((m) => ({ folder: m.folder, entity: m.entity, hasAdmin: m.hasAdmin }))));
   return { files, modules };

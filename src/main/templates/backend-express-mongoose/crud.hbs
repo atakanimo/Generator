@@ -12,6 +12,10 @@ const HIDDEN_FIELDS = [{{#each hiddenFields}}'{{this}}'{{#unless @last}}, {{/unl
 
 {{/if}}
 class {{entityName}}Crud extends BaseCrudService<I{{entityName}}> {
+{{#if auditName}}
+  protected override readonly auditName = '{{auditName}}';
+
+{{/if}}
   /** `authScope`: `true` → records of the auth user (`userId`), `'self'` → the auth user's own record (G5). */
   constructor(authScope: CrudAuthScope = false) {
     super(
@@ -23,8 +27,10 @@ class {{entityName}}Crud extends BaseCrudService<I{{entityName}}> {
   }
 }
 
+{{#if hasNormal}}
 export const {{camelEntityName}}Crud = new {{entityName}}Crud({{{authScope}}});
 
+{{/if}}
 {{#if isAdminUser}}
 export const {{camelEntityName}}AdminCrud = new {{entityName}}Crud(false);
 {{/if}}

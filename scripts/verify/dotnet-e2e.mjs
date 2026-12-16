@@ -35,6 +35,7 @@ import { tmpdir, userInfo } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { AUTH_ALL_MODULES, AUTH_TEST_ADMIN, otpReaderFromLog, runAuthScenarios } from './auth-scenarios.mjs';
+import { addCustomEndpoint, runLoggingScenarios } from './logging-scenarios.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
@@ -154,8 +155,10 @@ async function startDotnetHost(hostDir, db, port) {
     Jwt__Issuer: jwt.JWT_ISSUER,
     Jwt__Audience: jwt.JWT_AUDIENCE,
     ASPNETCORE_URLS: `http://localhost:${port}`,
-    // Started from the host root, so appsettings.json is not read: the schema step is switched on here (MongoDB).
-    Database__EnsureIndexesOnStartup: 'true'
+    // Started from the host root, so appsettings.json is not read: the schema step (MongoDB) and the languages come from here.
+    Database__EnsureIndexesOnStartup: 'true',
+    Localization__Cultures__0: 'en',
+    Localization__Cultures__1: 'tr'
   };
   if (dbServer.migrations) {
     const ef = ['-p', 'src/SampleHost.Infrastructure', '-s', 'src/SampleHost.Api'];
@@ -314,6 +317,7 @@ async function authRun() {
   const boot = await gen.bootstrapDotnetProject(hostDir, 'SampleHost', { database, idType }, { modules: AUTH_ALL_MODULES, admin: AUTH_TEST_ADMIN });
   step('auth: bootstrap (every module)', boot.success, boot.error ?? `${boot.files?.length} file(s)`);
   if (!boot.success) return;
+  addCustomEndpoint('dotnet', join(hostDir, 'src/SampleHost.Api/Endpoints/Users'));
   const host = await startDotnetHost(hostDir, 'gen_e2e_auth', 5198);
   try {
     await waitFor(async () => host.output().includes('auth.seed'), 'first admin seed', 30000).catch(() => {});
@@ -322,6 +326,16 @@ async function authRun() {
       return;
     }
     step('auth: first admin seeded', true);
+    const seeded = await fetch('http://localhost:5198/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: AUTH_TEST_ADMIN.email, password: AUTH_TEST_ADMIN.password })
+    });
+    const seededJson = await seeded.json();
+    const check = (name, ok, detail) => {
+      step(name, ok, ok ? '' : detail);
+      return ok;
+    };
     await runAuthScenarios({
       base: 'http://localhost:5198',
       prefix: '/api',
@@ -329,10 +343,19 @@ async function authRun() {
       usersAdmin: '/api/users/admin',
       modules: AUTH_ALL_MODULES,
       readOtp: otpReaderFromLog(() => host.output()),
-      check: (name, ok, detail) => {
-        step(name, ok, ok ? '' : detail);
-        return ok;
-      }
+      check
+    });
+    await runLoggingScenarios({
+      base: 'http://localhost:5198',
+      prefix: '/api',
+      admin: AUTH_TEST_ADMIN,
+      token: seededJson?.data?.accessToken,
+      refreshToken: seededJson?.data?.refreshToken,
+      usersAdmin: '/api/users/admin',
+      auditAdmin: '/api/audit-logs/admin',
+      logDir: join(hostDir, 'logs'),
+      hostDir,
+      check
     });
   } finally {
     host.child.kill('SIGKILL');

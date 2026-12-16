@@ -14,11 +14,12 @@ import {
   AUTH_USERS_ENTITY,
   authUsesMail,
   buildAuthUsersModel,
-  lockAuthUsersModel,
   normalizeAuthModules,
   type AuthBootstrapOptions,
   type WorkspaceAuth
 } from '../../shared/authModules.js';
+import { buildAuditLogsModel, lockSystemModels } from '../../shared/commonLogging.js';
+import { installLoggingAssets } from '../generators/loggingAssets.js';
 import { addCryptoExtra, addEnvKeys, bootstrapPythonAuth } from '../generators/python-fastapi/PythonAuthBootstrap.js';
 import { pythonAuthNotes, syncPythonAuth } from '../generators/python-fastapi/PythonAuthFiles.js';
 import { buildAuthSeedAdmin } from '../utils/authSeed.js';
@@ -79,14 +80,17 @@ export async function bootstrapPythonProject(root: string, app: string, auth: Au
     const hostError = existingHostError(root);
     if (hostError) return { success: false, error: hostError };
     const result = bootstrapPythonHost(root, pkg);
-    const authFiles = bootstrapPythonAuth(root, app.trim(), pkg, modules, admin);
+    const authFiles = bootstrapPythonAuth(root, app.trim(), pkg, modules, admin, true);
+    const loggingFiles = installLoggingAssets('python-fastapi', { root, pkg });
     writeWorkspaceManifestUpdate(root, {
       event: 'workspace',
-      workspace: { backendStack: 'python-fastapi', ...onlyHostDatabase('python-fastapi'), auth: { modules, appName: app.trim() } }
+      workspace: { backendStack: 'python-fastapi', ...onlyHostDatabase('python-fastapi'), auth: { modules, appName: app.trim() }, logging: { audit: true } }
     });
     const users = writePythonModel(root, { model: buildAuthUsersModel(modules) });
     if (!users.success) return { success: false, error: `Users modeli üretilemedi: ${users.error}` };
-    const created = [...result.files, ...authFiles.files]
+    const auditLogs = writePythonModel(root, { model: buildAuditLogsModel() });
+    if (!auditLogs.success) return { success: false, error: `AuditLogs modeli üretilemedi: ${auditLogs.error}` };
+    const created = [...result.files, ...authFiles.files, ...loggingFiles]
       .filter((f) => f.action === 'created')
       .map((f) => toProjectRelativePath(root, f.path));
     log(`[python] bootstrap ${pkg}: ${created.length} file(s)`, 'info');
@@ -126,7 +130,8 @@ export function setPythonAuthModules(root: string, input: { modules: readonly st
     const appName = input.appName?.trim() || auth.appName;
     if (!appName) return { success: false, error: 'Uygulama adı gerekli (auth e-postalarının konusunda geçer).' };
     const modules = normalizeAuthModules(input.modules);
-    const files = syncPythonAuth(host.root, host.pkg, appName, modules, false).map((f) => ({ path: toProjectRelativePath(host.root, f.path), action: f.action }));
+    const audit = readWorkspaceManifest(host.root)?.workspace?.logging?.audit === true;
+    const files = syncPythonAuth(host.root, host.pkg, appName, modules, false, audit).map((f) => ({ path: toProjectRelativePath(host.root, f.path), action: f.action }));
     const notes = [
       ...pythonAuthNotes(host.root, host.pkg, modules),
       "İstemciler aynı modülleri 'node scripts/host.mjs client-auth <host> <app klasörü>' ile alır."
@@ -192,8 +197,8 @@ export function generatePythonBackend(projectPath: string, input: NormalizedMode
   try {
     const host = requireHost(projectPath);
     assertHostDatabase(host.root, 'python-fastapi');
-    const auth = readWorkspaceManifest(host.root)?.workspace?.auth;
-    const schema = auth ? lockAuthUsersModel(input, auth.modules) : input;
+    const workspace = readWorkspaceManifest(host.root)?.workspace;
+    const schema = lockSystemModels(input, workspace);
     const own = pythonModelPath(host, schema.entityName);
     const models = loadPythonModels(host.root).filter((m) => m.entityName !== schema.entityName);
     const result = generatePythonModules(host.root, host.pkg, [...models, schema]);
@@ -231,8 +236,8 @@ export function writePythonModel(projectPath: string, draft: ModelDraft): Python
   try {
     const host = requireHost(projectPath);
     // The auth fields of `Users` stay as the auth layer expects (docs/backend/auth.md).
-    const auth = readWorkspaceManifest(host.root)?.workspace?.auth;
-    const model = auth ? lockAuthUsersModel(draft.model, auth.modules) : draft.model;
+    const workspace = readWorkspaceManifest(host.root)?.workspace;
+    const model = lockSystemModels(draft.model, workspace);
     const filePath = pythonModelPath(host, model.entityName);
     const sourceRelativePath = toProjectRelativePath(host.root, filePath);
     const stash = writeWorkspaceManifestUpdate(host.root, {

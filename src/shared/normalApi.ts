@@ -8,6 +8,7 @@
 import {
   NORMAL_OPERATIONS,
   NORMAL_WRITE_OPERATIONS,
+  requestedNormalOperations,
   type NormalOperation,
   type NormalizedField,
   type NormalizedModel
@@ -58,7 +59,7 @@ export function resolveNormalApi(model: NormalizedModel): NormalApiSurface {
   const requiresAuth = model.api?.requiresAuth !== false;
   const ownership = resolveNormalOwnership(model);
   const canWrite = requiresAuth && ownership !== undefined;
-  const requested = model.api?.normalOperations ?? [...NORMAL_OPERATIONS];
+  const requested = requestedNormalOperations(model.api);
 
   const operations: NormalOperation[] = [];
   const dropped: NormalOperation[] = [];

@@ -24,6 +24,7 @@ import { homedir, tmpdir } from 'os';
 import { dirname, join, relative } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { AUTH_ALL_MODULES, AUTH_TEST_ADMIN, otpReaderFromLog, runAuthScenarios } from './auth-scenarios.mjs';
+import { addCustomEndpoint, prepareLoggingActor, runLoggingScenarios, runLoggingStartupChecks } from './logging-scenarios.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const keep = process.argv.includes('--keep');
@@ -117,9 +118,10 @@ async function liveAuthStep() {
   const started = spawnSync('docker', ['run', '-d', '--name', MONGO, '-p', `${mongoPort}:27017`, 'mongo:7'], { encoding: 'utf8' });
   if (!check('docker: mongo:7 started', started.status === 0, tail(started.stderr ?? ''))) return;
   const port = await freePort();
+  addCustomEndpoint('python', join(host, 'src', pkg, 'modules/users'));
   const server = spawn('uv', ['run', '--no-sync', 'uvicorn', `${pkg}.api.main:app`, '--host', '127.0.0.1', '--port', String(port)], {
     cwd: host,
-    env: hostEnv({ JWT_SECRET: 'gate-secret-0123456789abcdef0123456789abcdef', MONGO_URI: `mongodb://127.0.0.1:${mongoPort}`, MONGO_DB_NAME: 'gate', PYTHONUNBUFFERED: '1' }),
+    env: hostEnv({ JWT_SECRET: 'gate-secret-0123456789abcdef0123456789abcdef', MONGO_URI: `mongodb://127.0.0.1:${mongoPort}`, MONGO_DB_NAME: 'gate', PYTHONUNBUFFERED: '1', RATE_LIMIT_AUTH: '16/60' }),
     stdio: ['ignore', 'pipe', 'pipe']
   });
   let output = '';
@@ -132,6 +134,18 @@ async function liveAuthStep() {
       seeded = output.includes(`auth.seed ${AUTH_TEST_ADMIN.email}`);
     }
     if (!check('live: first admin seeded', seeded, tail(output))) return;
+    const earlyLogin = await fetch(`http://127.0.0.1:${port}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: AUTH_TEST_ADMIN.email, password: AUTH_TEST_ADMIN.password })
+    });
+    const earlyJson = await earlyLogin.json();
+    const loggingActor = await prepareLoggingActor({
+      base: `http://127.0.0.1:${port}`,
+      prefix: '/api/v1',
+      usersAdmin: '/api/v1/admin-crud/users',
+      adminToken: earlyJson?.data?.accessToken
+    });
     await runAuthScenarios({
       base: `http://127.0.0.1:${port}`,
       prefix: '/api/v1',
@@ -139,6 +153,28 @@ async function liveAuthStep() {
       usersAdmin: '/api/v1/admin-crud/users',
       modules: AUTH_ALL_MODULES,
       readOtp: otpReaderFromLog(() => output),
+      check
+    });
+    await runLoggingScenarios({
+      base: `http://127.0.0.1:${port}`,
+      prefix: '/api/v1',
+      admin: AUTH_TEST_ADMIN,
+      token: earlyJson?.data?.accessToken,
+      refreshToken: earlyJson?.data?.refreshToken,
+      actor: loggingActor,
+      usersAdmin: '/api/v1/admin-crud/users',
+      auditAdmin: '/api/v1/admin-crud/audit-logs',
+      logDir: join(host, 'logs'),
+      hostDir: host,
+      check
+    });
+    const startupPort = await freePort();
+    await runLoggingStartupChecks({
+      command: 'uv',
+      args: ['run', '--no-sync', 'uvicorn', `${pkg}.api.main:app`, '--host', '127.0.0.1', '--port', String(startupPort)],
+      cwd: host,
+      env: hostEnv({ JWT_SECRET: 'gate-secret-0123456789abcdef0123456789abcdef', MONGO_URI: `mongodb://127.0.0.1:${mongoPort}`, MONGO_DB_NAME: 'gate', PYTHONUNBUFFERED: '1', RATE_LIMIT_AUTH: '16/60' }),
+      healthUrl: `http://127.0.0.1:${startupPort}/api/v1/health`,
       check
     });
   } finally {
@@ -165,7 +201,7 @@ try {
   check('bootstrap: manifest database + id type', ws?.database === 'mongodb' && ws?.idType === 'objectid', JSON.stringify(ws));
   check('auth: workspace.auth modules', JSON.stringify(ws?.auth?.modules) === JSON.stringify(AUTH_ALL_MODULES), JSON.stringify(ws?.auth));
   const models = gen.readWorkspaceManifest(host)?.models ?? [];
-  check('auth: Users is the only manifest model', models.length === 1 && models[0].model.entityName === 'Users', models.map((m) => m.model.entityName).join(', '));
+  check('auth: Users and AuditLogs', models.length === 2 && models.some((m) => m.model.entityName === 'Users') && models.some((m) => m.model.entityName === 'AuditLogs'), models.map((m) => m.model.entityName).join(', '));
   const authFiles = ['core/auth/tokens.py', 'core/auth/passwords.py', 'core/auth/otp.py', 'core/auth/social.py', 'modules/auth/router.py', 'modules/auth/service.py', 'modules/auth/seed.py', 'modules/users/admin_router_generated.py'];
   const missingAuth = authFiles.filter((f) => !existsSync(join(host, 'src', pkg, f)));
   check('auth: files written', missingAuth.length === 0, missingAuth.join(', '));
@@ -248,8 +284,8 @@ try {
 
   // 6. Asset parity: Generator asset = host copy = AlphaTerminal.
   const coreDir = join(gen.pythonAssetsDir(), 'core');
-  // Bootstrap'in bir kez yazdığı dosyanın ilk satırı Generator başlığıdır; geri kalanı asset'le aynı olmalı.
-  const withoutHeader = (text) => text.replace(/^# Generated By Generator - [^\n]*\n/, '');
+  // Bootstrap'in ya da asset sync'in yazdığı dosyanın ilk satırı Generator başlığıdır; geri kalanı asset'le aynı olmalı.
+  const withoutHeader = (text) => text.replace(/^# (Auto )?Generated By Generator - [^\n]*\n/, '');
   const hostDiff = assetFiles.filter((f) => withoutHeader(readFileSync(join(host, 'src', pkg, 'core', relative(coreDir, f)), 'utf8')) !== readFileSync(f, 'utf8'));
   check(`assets: host copy byte-identical (${assetFiles.length})`, hostDiff.length === 0, hostDiff.map((f) => relative(coreDir, f)).join(', '));
   if (withAlphaTerminal) {
@@ -259,7 +295,7 @@ try {
     } else {
       const seDiff = assetFiles.filter((f) => {
         const target = join(seCore, relative(coreDir, f));
-        return !existsSync(target) || !readFileSync(target).equals(readFileSync(f));
+        return !existsSync(target) || withoutHeader(readFileSync(target, 'utf8')) !== readFileSync(f, 'utf8');
       });
       check(`assets: AlphaTerminal byte-identical (${assetFiles.length})`, seDiff.length === 0, seDiff.map((f) => relative(coreDir, f)).join(', '));
       const skeletonTest = readFileSync(join(gen.pythonAssetsDir(), '_skeleton/tests/core/crud/test_crud.py'), 'utf8').split('__app__').join('alpha_terminal');

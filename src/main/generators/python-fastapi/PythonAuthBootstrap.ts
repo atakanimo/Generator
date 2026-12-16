@@ -54,8 +54,8 @@ export function addCryptoExtra(root: string, modules: readonly AuthModule[]): vo
   writeFileSync(path, text.replace('"PyJWT>=', '"PyJWT[crypto]>='));
 }
 
-export function bootstrapPythonAuth(root: string, app: string, pkg: string, modules: readonly AuthModule[], admin: AuthSeedAdmin): { files: WrittenFile[] } {
-  const files = syncPythonAuth(root, pkg, app, modules, true);
+export function bootstrapPythonAuth(root: string, app: string, pkg: string, modules: readonly AuthModule[], admin: AuthSeedAdmin, audit: boolean): { files: WrittenFile[] } {
+  const files = syncPythonAuth(root, pkg, app, modules, true, audit);
   files.push(writeOnce(join(root, 'src', pkg, 'seed', 'initial_admin.py'), initialAdminFile(admin)));
   addCryptoExtra(root, modules);
   addEnvKeys(root, modules);

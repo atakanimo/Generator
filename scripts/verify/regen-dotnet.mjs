@@ -194,7 +194,7 @@ check('flow: bootstrap', boot.success && flowWorkspace?.backendStack === 'dotnet
 check('flow: manifest records database + id type', flowWorkspace?.database === db.database && flowWorkspace?.idType === db.idType, flowWorkspace);
 let scan = await gen.scanProject(out);
 // A new host comes with the auth `Users` model (docs/backend/auth.md).
-check('flow: scan detects dotnet-ef (host with Users only)', scan.success && scan.detectedType === 'dotnet-ef' && scan.models.length === 1, scan.models?.map(m => m.fileName));
+check('flow: scan detects dotnet-ef (host with Users and AuditLogs)', scan.success && scan.detectedType === 'dotnet-ef' && scan.models.length === 2, scan.models?.map(m => m.fileName));
 const byName = Object.fromEntries(models.map(m => [m.entityName, m]));
 for (const name of ['EventTypes', 'Documents', 'MembershipPlans', 'Templates']) {
   const draft = { model: { ...byName[name], fields: byName[name].fields.filter(f => f.name !== 'createdAt' && f.name !== 'updatedAt') } };
@@ -202,7 +202,7 @@ for (const name of ['EventTypes', 'Documents', 'MembershipPlans', 'Templates']) 
   check(`flow: model editor create ${name}`, r.success, r.error);
 }
 scan = await gen.scanProject(out);
-check('flow: scan lists entity files', scan.models.length === 5, scan.models.map(m => m.fileName));
+check('flow: scan lists entity files', scan.models.length === 6, scan.models.map(m => m.fileName));
 const loaded = Object.fromEntries(gen.loadDotnetModels(gen.findDotnetHost(out)).map(m => [m.model.entityName, m.model]));
 check('flow: manifest settings survive (api, filter)', loaded.EventTypes?.api?.requiresAuth === false
   && loaded.Templates?.fields.find(f => f.name === 'eventTypeId')?.reference?.populate?.join() === '_id,name,isActive', loaded.EventTypes?.api);
@@ -231,7 +231,7 @@ buildAndTest('flow');
 // 5. Admin FE config from the .NET host (what `project:generateFrontend` does): endpoint from *AdminEndpoints.cs,
 // relations, then tsc against @atakanimo/ata-admin-base types (inside Varlik360 apps/admin so imports resolve).
 {
-  const varlikAdmin = '/Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360/apps/admin';
+  const varlikAdmin = join(process.env.VARLIK360 ?? '/Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360', 'apps/admin');
   const fe = join(varlikAdmin, '.gen-dotnet-admin-check');
   rmSync(fe, { recursive: true, force: true });
   const flowModels = gen.loadDotnetModels(gen.findDotnetHost(out)).map(m => m.model);

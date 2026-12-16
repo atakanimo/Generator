@@ -145,7 +145,7 @@ const manifest = gen.readWorkspaceManifest(host);
 check(
   'host: manifest rows + backendStack',
   // The golden `Users` lands on the bootstrap's auth `Users` (docs/backend/auth.md): same row, auth fields locked.
-  manifest?.workspace?.backendStack === 'python-fastapi' && manifest.models.length === models.length &&
+  manifest?.workspace?.backendStack === 'python-fastapi' && manifest.models.length === models.length + 1 && manifest.models.some((m) => m.model.entityName === 'AuditLogs') &&
     ['passwordHash', 'status', 'emailVerified'].every((f) => manifest.models.find((m) => m.model.entityName === 'Users')?.model.fields.some((x) => x.name === f)),
   `${manifest?.models.length} row(s)`
 );

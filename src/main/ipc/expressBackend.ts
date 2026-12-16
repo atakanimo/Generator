@@ -6,6 +6,8 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 import { onlyHostDatabase } from '../../shared/backendDatabase.js';
 import { AUTH_USERS_ENTITY, buildAuthUsersModel, normalizeAuthModules, type AuthBootstrapOptions, type AuthModule } from '../../shared/authModules.js';
+import { AUDIT_LOGS_ENTITY, buildAuditLogsModel } from '../../shared/commonLogging.js';
+import { installLoggingAssets } from '../generators/loggingAssets.js';
 import { bootstrapExpressAuth } from '../generators/express-mongoose/ExpressAuthBootstrap.js';
 import { bootstrapExpressHost, toExpressPackageName } from '../generators/express-mongoose/ExpressHostBootstrap.js';
 import { buildAuthSeedAdmin } from '../utils/authSeed.js';
@@ -42,14 +44,17 @@ export async function bootstrapExpressProject(root: string, app: string, auth: A
     const hostError = existingHostError(root);
     if (hostError) return { success: false, error: hostError };
     const result = bootstrapExpressHost(root, app.trim(), pkg);
-    const authFiles = bootstrapExpressAuth(root, app.trim(), pkg, modules, admin);
+    const authFiles = bootstrapExpressAuth(root, app.trim(), pkg, modules, admin, true);
+    const loggingFiles = installLoggingAssets('nodejs-mongoose', { root });
     writeWorkspaceManifestUpdate(root, {
       event: 'workspace',
-      workspace: { backendStack: 'nodejs-mongoose', ...onlyHostDatabase('nodejs-mongoose'), auth: { modules } }
+      workspace: { backendStack: 'nodejs-mongoose', ...onlyHostDatabase('nodejs-mongoose'), auth: { modules }, logging: { audit: true } }
     });
     const usersError = await generateUsersModule(root, modules);
     if (usersError) return { success: false, error: `Users modeli üretilemedi: ${usersError}` };
-    const created = [...result.files, ...authFiles.files]
+    const auditError = await generateAuditLogsModule(root);
+    if (auditError) return { success: false, error: `AuditLogs modeli üretilemedi: ${auditError}` };
+    const created = [...result.files, ...authFiles.files, ...loggingFiles]
       .filter((f) => f.action === 'created')
       .map((f) => toProjectRelativePath(root, f.path));
     log(`[express] bootstrap ${pkg}: ${created.length} file(s)`, 'info');
@@ -69,5 +74,17 @@ async function generateUsersModule(root: string, modules: readonly AuthModule[])
   const saved = recordWorkspaceManifestUpsert(root, model, toProjectRelativePath(root, created.filePath), 'generate');
   if (!saved.success) return saved.error ?? 'manifest';
   log(`[express] ${AUTH_USERS_ENTITY} generated`, 'info');
+  return null;
+}
+
+async function generateAuditLogsModule(root: string): Promise<string | null> {
+  const model = buildAuditLogsModel();
+  const created = await createModel(root, 'nodejs-mongoose', { model });
+  if (!created.success || !created.filePath) return created.error ?? 'createModel';
+  const gen = generateBackend(model, root, false, 'nodejs-mongoose', true, '/api', true, true, undefined);
+  if (!gen.success) return gen.error ?? 'generateBackend';
+  const saved = recordWorkspaceManifestUpsert(root, model, toProjectRelativePath(root, created.filePath), 'generate');
+  if (!saved.success) return saved.error ?? 'manifest';
+  log(`[express] ${AUDIT_LOGS_ENTITY} generated`, 'info');
   return null;
 }

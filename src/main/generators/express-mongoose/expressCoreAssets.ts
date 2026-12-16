@@ -62,6 +62,18 @@ export const EXPRESS_CORE_BOOTSTRAP_FILES: readonly CoreBootstrapFile[] = [
     targetRelativePath: 'src/core/logging/daily-log-file-path.ts'
   },
   {
+    sourceRelativePath: 'src/generator-assets/express-mongoose/logging/retention.ts',
+    targetRelativePath: 'src/core/logging/retention.ts'
+  },
+  {
+    sourceRelativePath: 'src/generator-assets/express-mongoose/logging/sanitize.ts',
+    targetRelativePath: 'src/core/logging/sanitize.ts'
+  },
+  {
+    sourceRelativePath: 'src/generator-assets/express-mongoose/logging/index.ts',
+    targetRelativePath: 'src/core/logging/index.ts'
+  },
+  {
     sourceRelativePath: 'src/generator-assets/express-mongoose/pagination/pagination.helper.ts',
     targetRelativePath: 'src/core/pagination/pagination.helper.ts'
   },
@@ -92,6 +104,10 @@ export const EXPRESS_CORE_BOOTSTRAP_FILES: readonly CoreBootstrapFile[] = [
   {
     sourceRelativePath: 'src/generator-assets/express-mongoose/services/base-crud.service.ts',
     targetRelativePath: 'src/core/services/base-crud.service.ts'
+  },
+  {
+    sourceRelativePath: 'src/generator-assets/express-mongoose/services/crud-audit.ts',
+    targetRelativePath: 'src/core/services/crud-audit.ts'
   },
   {
     sourceRelativePath: 'src/generator-assets/express-mongoose/services/crud-projection.ts',
@@ -227,3 +243,14 @@ export function ensureExpressCoreAssets(projectRoot: string): ExpressCoreAssetWr
   }
   return written;
 }
+
+/** Audit files and the admin log / metric endpoints. Not on the core list: copied only when workspace.logging is set. */
+export const EXPRESS_LOGGING_FILES: readonly CoreBootstrapFile[] = [
+  { sourceRelativePath: 'src/generator-assets/express-mongoose/audit/audit-context.ts', targetRelativePath: 'src/core/audit/audit-context.ts' },
+  { sourceRelativePath: 'src/generator-assets/express-mongoose/audit/audit-auth-actions.ts', targetRelativePath: 'src/core/audit/audit-auth-actions.ts' },
+  { sourceRelativePath: 'src/generator-assets/express-mongoose/audit/audit.middleware.ts', targetRelativePath: 'src/core/audit/audit.middleware.ts' },
+  { sourceRelativePath: 'src/generator-assets/express-mongoose/audit/audit-writer.ts', targetRelativePath: 'src/core/audit/audit-writer.ts' },
+  { sourceRelativePath: 'src/generator-assets/express-mongoose/audit/audit-indexes.ts', targetRelativePath: 'src/core/audit/audit-indexes.ts' },
+  { sourceRelativePath: 'src/generator-assets/express-mongoose/audit/request-log.middleware.ts', targetRelativePath: 'src/core/audit/request-log.middleware.ts' },
+  { sourceRelativePath: 'src/generator-assets/express-mongoose/audit/module/audit-logs.hooks.ts', targetRelativePath: 'src/modules/audit-logs/audit-logs.hooks.ts', createOnly: true },
+];

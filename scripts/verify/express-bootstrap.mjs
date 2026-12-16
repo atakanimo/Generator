@@ -32,6 +32,7 @@ import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { AUTH_ALL_MODULES, AUTH_TEST_ADMIN, otpReaderFromLog, runAuthScenarios } from './auth-scenarios.mjs';
+import { addCustomEndpoint, prepareLoggingActor, runLoggingScenarios, runLoggingStartupChecks } from './logging-scenarios.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const keep = process.argv.includes('--keep');
@@ -141,7 +142,7 @@ async function bootstrapStep(api) {
   const bad = await api.bootstrapExpressProject(mkdtempSync(join(tmpdir(), 'gen-express-bad-')), '123', AUTH);
   check('invalid app name refused', !bad.success, bad.error);
   const scan = await api.scanProject(host);
-  check('scan: nodejs-mongoose, only Users', scan.success && scan.detectedType === 'nodejs-mongoose' && scan.models.length === 1, JSON.stringify({ type: scan.detectedType, models: scan.models?.length, error: scan.error }));
+  check('scan: nodejs-mongoose, Users + AuditLogs', scan.success && scan.detectedType === 'nodejs-mongoose' && scan.models.length === 2, JSON.stringify({ type: scan.detectedType, models: scan.models?.map((m) => m.fileName), error: scan.error }));
 }
 
 function npmChecks(label) {
@@ -191,7 +192,7 @@ async function modelStep(api) {
   );
   check('admin mount path read back', api.findAdminMountPath(host, 'reminders') === '/api/reminders/admin', api.findAdminMountPath(host, 'reminders'));
   const scan = await api.scanProject(host);
-  check('scan: Users + the new model', scan.models?.length === 2, scan.models?.map((m) => m.fileName).join(', '));
+  check('scan: Users + AuditLogs + the new model', scan.models?.length === 3, scan.models?.map((m) => m.fileName).join(', '));
   return gen.success;
 }
 
@@ -213,6 +214,7 @@ async function httpStep() {
       PORT: String(PORT),
       MONGODB_URI: `mongodb://localhost:${MONGO_PORT}/express_bootstrap`,
       LOG_LEVEL: 'info',
+      RATE_LIMIT_AUTH: '16/60',
       ...jwt
     }
   });
@@ -246,6 +248,12 @@ async function httpStep() {
   check('py1 formats smoke (new Express host)', unknown.length === 0 && pass > 0, `${pass} PASS, ${fails.length - unknown.length} KNOWN${smoke.stderr ? `\n${smoke.stderr}` : ''}`);
   const normal = await call('POST', '/api/reminders/get-all', { body: {} });
   check('normal list without auth (requiresAuth false)', normal.status === 200 && normal.json?.data?.total >= 2, JSON.stringify(normal.json).slice(0, 300));
+  const loggingActor = await prepareLoggingActor({
+    base: `http://localhost:${PORT}`,
+    prefix: '/api',
+    usersAdmin: '/api/users/admin',
+    adminToken: login.json.data.accessToken
+  });
   await runAuthScenarios({
     base: `http://localhost:${PORT}`,
     prefix: '/api',
@@ -253,6 +261,36 @@ async function httpStep() {
     usersAdmin: '/api/users/admin',
     modules: AUTH_ALL_MODULES,
     readOtp: otpReaderFromLog(() => output),
+    check
+  });
+  await runLoggingScenarios({
+    base: `http://localhost:${PORT}`,
+    prefix: '/api',
+    admin: AUTH_TEST_ADMIN,
+    token: login.json.data.accessToken,
+    refreshToken: login.json.data.refreshToken,
+    actor: loggingActor,
+    usersAdmin: '/api/users/admin',
+    auditAdmin: '/api/audit-logs/admin',
+    logDir: join(host, 'logs'),
+    hostDir: host,
+    check
+  });
+  await runLoggingStartupChecks({
+    command: 'node',
+    args: ['dist/index.js'],
+    cwd: host,
+    env: {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      NODE_ENV: 'development',
+      PORT: '5197',
+      MONGODB_URI: `mongodb://localhost:${MONGO_PORT}/express_bootstrap`,
+      LOG_LEVEL: 'info',
+      RATE_LIMIT_AUTH: '16/60',
+      ...jwt
+    },
+    healthUrl: 'http://localhost:5197/api/health',
     check
   });
 }
@@ -317,6 +355,7 @@ try {
     npmChecks('skeleton');
     if (await modelStep(api)) {
       npmChecks('with module');
+      addCustomEndpoint('express', host);
       const built = run('npm', ['run', 'build'], host);
       check('npm run build (tsc + tsc-alias)', built.ok && existsSync(join(host, 'dist/index.js')), built.ok ? '' : tail(built.output));
       if (withDocker && built.ok) await httpStep();

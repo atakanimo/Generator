@@ -6,6 +6,7 @@ import type { NormalizedApi, NormalizedModel } from './normalizedModel.js';
 import type { ModelDraft } from './modelDraft.js';
 import type { BackendDatabase, BackendIdType, BackendStack, HostDatabase } from './backendDatabase.js';
 import type { AuthBootstrapOptions, AuthModule, WorkspaceAuth } from './authModules.js';
+import type { WorkspaceLogging } from './commonLogging.js';
 import type { ClientPlatform } from './clientPlatform.js';
 
 export type SourceType = 'nodejs-mongoose' | 'dotnet-ef' | 'nodejs-typeorm' | 'python-fastapi' | null;
@@ -92,6 +93,8 @@ export interface ManifestWorkspacePrefs {
   features?: { deletable?: boolean; updatable?: boolean };
   /** Shared auth layer modules (docs/backend/auth.md); written by the bootstrap, absent on older hosts. */
   auth?: WorkspaceAuth;
+  /** Shared audit log (docs/backend/logging.md). Absent → no audit row and no logging assets. */
+  logging?: WorkspaceLogging;
   /**
    * İstemci uygulamalarının platformu, workspace köküne göre klasör (`apps/admin` → `admin`). Tespit (`package.json`)
    * ilk çözümde yazılır; elle değiştirilen değer tespitin önüne geçer (`clientPlatform.ts`).
@@ -260,6 +263,8 @@ export interface BootstrapProjectResult {
   package?: string;
   files?: string[];
   error?: string;
+  /** Set when the panel installed but the AuditLogs screen could not be generated. */
+  warning?: string;
 }
 
 export interface ElectronAPI {

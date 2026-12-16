@@ -92,7 +92,7 @@ const NewProjectDialog = ({ info, onClose, onCreated }: NewProjectDialogProps) =
     if (withAdmin) {
       const admin = await dispatch(bootstrapAdminPanel({ root: `${root}/${ADMIN_PANEL_DIR}`, app, stack: info.stack })).unwrap();
       message = admin.success
-        ? `${message} Admin paneli (${ADMIN_PANEL_DIR}): ${admin.files?.length ?? 0} dosya.`
+        ? `${message} Admin paneli (${ADMIN_PANEL_DIR}): ${admin.files?.length ?? 0} dosya.${admin.warning ? ` Uyarı: ${admin.warning}` : ''}`
         : `${message} Admin paneli kurulamadı: ${admin.error ?? 'bilinmeyen hata'}`;
     }
     setBusy(false);
@@ -154,6 +154,7 @@ const NewProjectDialog = ({ info, onClose, onCreated }: NewProjectDialogProps) =
           </Box>
         )}
         <Divider sx={{ my: 2 }} />
+        <Typography variant='body2' sx={{ mb: 1 }}>İşlem kaydı ve istek logu dahil</Typography>
         <Typography variant='subtitle2'>Auth</Typography>
         <Typography variant='caption' color='text.secondary' component='div' sx={{ mb: 1 }}>
           Her zaman: login, refresh, logout, me, şifre değiştirme, Users modeli (roller: admin / user). Ek modüller (yalnız kullanıcılar için):

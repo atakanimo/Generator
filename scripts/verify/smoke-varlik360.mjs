@@ -1,6 +1,7 @@
 /**
  * Varlik360 golden-set smoke: parse (v2) → fieldKind → model editor draft → model.hbs emit.
  * Run: node scripts/verify/smoke-varlik360.mjs
+ *       VARLIK360 overrides /Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360.
  */
 import { build } from 'esbuild';
 import { readdirSync, unlinkSync, mkdtempSync } from 'fs';
@@ -10,11 +11,11 @@ import { fileURLToPath, pathToFileURL } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '../..');
-const varlikModules = '/Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360/src/modules';
+const varlikModules = join(process.env.VARLIK360 ?? '/Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360', 'src/modules');
 
 const GOLDEN = [
   'app-version-configs',
-  'audit-log',
+  'audit-logs',
   'daily-portfolio',
   'fund-daily-metrics',
   'ip-blacklist',

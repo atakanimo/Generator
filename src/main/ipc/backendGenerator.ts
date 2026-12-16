@@ -8,7 +8,8 @@ import type { NormalizedModel } from '../../shared/normalizedModel.js';
 import type { BackendSelectedFiles, GenerateBackendResult } from '../../shared/ipcTypes.js';
 import { parseBaseUrlFromBackend } from '../utils/backendAppFile.js';
 import { log } from '../utils/logger.js';
-import { assertHostDatabase } from '../utils/manifestSnapshot.js';
+import { assertHostDatabase, readWorkspaceManifest } from '../utils/manifestSnapshot.js';
+import { lockAuditLogsModel } from '../../shared/commonLogging.js';
 
 function logInfo(message: string, context?: Record<string, unknown>): void {
   log(`${message}${context ? ` | ${JSON.stringify(context)}` : ''}`, 'info');
@@ -42,8 +43,10 @@ export function generateBackend(
     logInfo('Using base URL for backend generation', { baseUrl: finalBaseUrl, projectPath });
 
     // Create options object
+    // The manifest row has no `native`: the audit contract puts the `audit_logs` collection name back.
+    const logging = readWorkspaceManifest(projectPath)?.workspace?.logging?.audit === true;
     const options: BackendGenerateOptions = {
-      schema,
+      schema: logging ? lockAuditLogsModel(schema) : schema,
       projectPath,
       sourceType,
       isProtectedRoute,
