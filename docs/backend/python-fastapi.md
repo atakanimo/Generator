@@ -211,6 +211,10 @@ Plan (`docs/plans/backend-python-fastapi.md`) tamamlandı ve silindi (2026-10-26
 
 **Update'te `null`:** JSON Merge Patch (api-contract §5) üç stack'te tek kural, kaynak `updateNullClears` (`src/shared/normalizedModel.ts`); ayrıntı [§ Update ve `null`](#update-ve-null-json-merge-patch).
 
+## Loglama
+
+Yeni projede loglama açıktır, diyalogda seçenek yoktur. Dosyalar `python-fastapi/logging/` altındadır ve `core/` ağacına konmaz; yalnız `workspace.logging` varken kopyalanır. Sözleşme: [logging.md](logging.md). Var olan host: `node scripts/host.mjs logging <host>` raporlar, `--apply` yazar.
+
 ## Açık konular
 
 Plandan kalan, Generator tarafında hâlâ açık maddeler:

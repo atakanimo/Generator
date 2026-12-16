@@ -12,6 +12,8 @@ Electron uygulaması: main (`src/main`), preload, renderer (`src/renderer/src`, 
 | API ayarları | `components/ModelApiSettingsPanel.tsx` | Model başına normal işlemler, auth, admin |
 | Yeni admin paneli | `components/NewAdminPanelDialog.tsx` | Boş klasöre ata-admin-base paneli; backend diyaloğunda "Admin paneli de kur" ([frontend/admin-host.md](frontend/admin-host.md)) |
 
+Yeni backend projesinde loglama açıktır, diyalogda kapatma seçeneği yoktur. `AuditLogs` modeli ve admin menüsünde "İşlem kayıtları" gelir. Sözleşme: [backend/logging.md](backend/logging.md).
+
 ## Schema Designer
 
 - Model açılınca `project:parseModel` birleşik v2 modeli ve dosya hash'ini döner ([normalized-model.md](normalized-model.md)).

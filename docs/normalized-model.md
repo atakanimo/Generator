@@ -12,7 +12,7 @@ Generator'daki **tek** model tipi: `NormalizedModel` (`src/shared/normalizedMode
 | `timestamps?` | `{ createdAt, updatedAt }`; kaynak söylemiyorsa yok |
 | `native?` | Stack'e özel model ayrıntısı. Mongoose: `modelName` (`mongoose.model('…')`), `collection` |
 | `ownership?` | `{ kind: 'field' \| 'self' }`. Yoksa türetilir: `userId` alanı varsa `field` |
-| `api?` | `{ normalOperations?, requiresAuth?, admin?, adminOperations? }` (`adminOperations` yoksa tam admin CRUD, `list` hep açık); manifest'te saklanır |
+| `api?` | `{ normal?, normalOperations?, requiresAuth?, admin?, adminOperations? }` (`normal: false`: model yalnız admin'dedir, normal route / servis / kanca üretilmez; `adminOperations` yoksa tam admin CRUD, `list` hep açık); manifest'te saklanır |
 | `ui?` | `{ label? }`: admin menüsü ve sayfa başlığı (yoksa entity adından); manifest'te saklanır, arayüzde "Model etiketi" |
 
 ## Alan

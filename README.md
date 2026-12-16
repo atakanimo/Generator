@@ -33,7 +33,7 @@ Hosts in use today: SharedFrame, AlphaTerminal, Varlik360, CeyizDefterim. Rules:
 | Python + FastAPI | MongoDB | ObjectId |
 | .NET 10 + EF Core | PostgreSQL, SQL Server, or MongoDB | uuid v7; ObjectId is also available on MongoDB |
 
-A new project is created from the "New … project" action in Electron: solution skeleton, core files, and empty registries. Database and id type are chosen at bootstrap and stay fixed. An admin panel can be installed into an empty folder on its own.
+A new project is created from the "New … project" action in Electron: solution skeleton, core files, and empty registries. Database and id type are chosen at bootstrap and stay fixed. Logging is always on: an `AuditLogs` model and request logs, with no dialog to turn them off ([docs/backend/logging.md](docs/backend/logging.md)). An admin panel can be installed into an empty folder on its own.
 
 ## UI
 
@@ -51,7 +51,10 @@ The same work runs from the command line, from this repo's root:
 ```bash
 node scripts/host.mjs admin-config <host> [Entity] [--dry-run]
 node scripts/host.mjs generate <host> [Entity] [--dry-run]
+node scripts/host.mjs logging <host> [--apply]
 ```
+
+`logging` prints a report and writes nothing. `--apply` adds logging to an existing host. The other commands write unless `--dry-run` is set.
 
 `admin-config` writes admin config. `generate` writes the backend. With no entity, every model in the manifest is included. `--dry-run` prints the paths and writes nothing. Python setup and preview live in `scripts/python-host.mjs`.
 

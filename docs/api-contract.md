@@ -56,6 +56,8 @@ interface IApiResponse<T> {
 
 - Varsayılan tam CRUD. `api.adminOperations` verilirse yalnız o işlemler açılır; `list` her zaman açık (admin ekranı listedir). Kapalı işlemin ucu yoktur (404 / 405); admin config `operations` (create / update / delete) aynı listeden üretilir. Kural tek yerde: `resolveAdminOperations` (`src/shared/normalizedModel.ts`); üç stack aynı.
 
+- `/audit-logs` yalnız admin'dedir (`api.normal: false`; mobil ucu ve servisi yoktur) ve salt okunurdur: yalnız liste ve tek kayıt. create / update / delete yoktur ([backend/logging.md](backend/logging.md)).
+
 ### Export (admin, PY12)
 
 - Yalnız `api.adminOperations` `export` içeriyorsa üretilir (varsayılan "hepsi açık" kuralı export'u kapsamaz). Kural: `adminExportEnabled` (`src/shared/normalizedModel.ts`). Admin config `operations` listesine `export` yazılır; admin-base toolbar'da "Dışa aktar" penceresini yalnız o zaman gösterir.

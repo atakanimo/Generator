@@ -55,6 +55,10 @@ Bütün uçlar tek sözleşmeyle döner: `{ isSuccess, data, uiMessage, errorDat
 
 Auth Generator'dandır. Ortak uçlar Generator'ın auth dosyalarındadır; projeye özel auth ucu ve iş kuralı yalnız auth'un custom eşlerine yazılır (ayrı `account` / `partner_auth` modülü açılmaz). Kısa ömürlü token gereken uç `sign_access_token(user_id, role, ttl)` / yığındaki karşılığını kullanır.
 
+## Loglama
+
+Loglama Generator'dandır. Sözleşme `docs/backend/logging.md`. CRUD kaydını ortak taban servis tutar; route'a CRUD için `setAudit` yazılmaz. **Custom uç kuralı:** elle yazılan her uç, işlem kaydı isteniyorsa adını kendisi bildirir: `setAudit({ action: 'users.device' })` (Python `set_audit`, .NET `Audit` / `AuditScope.Set`). İstenmiyorsa (okuma olan `POST`, önizleme) `skipAudit()` çağırır. Route yolundan çıkan ad yalnız unutulan uç için yedektir; uç içeride CRUD tabanını çağırırsa kayıt o CRUD'un adını alır. Ek bilgi (`resource`, `details`), kaydedilecek `GET` ve anonim istek de aynı çağrıyla bildirilir. `before*` hook'unda başka kayıt değiştirilmez.
+
 ## Yığın: .NET (dotnet-ef)
 
 - .NET 10 + EF Core. Katmanlar `src/<Proje>.{Domain,Application,Infrastructure,Api}`. Kimlik `EntityId`; route `{id:entityid}`.

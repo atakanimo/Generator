@@ -15,6 +15,8 @@ Varlik360 BE: `/Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360/src/module
 | Komut | Kontrol | Süre |
 | --- | --- | --- |
 | `node scripts/verify/test-core-assets.mjs` | Core asset birim testleri (`toWire`, `extractListPagination`, id / sort eşlemesi, gizli alan strip, auth scope, `dateOnlyRangeFilter`, ortak hook yardımcıları `service-hooks`, update `null` → `$unset` `merge-patch`) | saniyeler |
+| `node scripts/verify/logging-off-parity.mjs` | K11: `workspace.logging` olmayan üç taban host yeniden üretilir, T0 tabanıyla karşılaştırılır (Generator tarih satırı hariç). Beklenen fark yalnız Express core log dosyaları. Üç stack'in auth tablosu `AUDIT_AUTH_ACTIONS` ile aynıdır | saniyeler |
+| `node scripts/verify/logging-scenarios.mjs` | Doğrudan koşulmaz. `express-bootstrap`, `python-bootstrap` ve `dotnet-e2e` çalışan host'ta aynı HTTP senaryolarını çağırır ([backend/logging.md](backend/logging.md)) | kapının içinde |
 | `node scripts/verify/smoke-varlik360.mjs` | Golden set: parse → field kind → model editörü taslağı → `model.hbs` | saniyeler |
 | `node scripts/verify/admin-config-check.mjs [--keep]` | Bütün modeller → admin config, `apps/admin` içinde `tsc` + eşleme kontrolleri | ~1 dk |
 | `node scripts/verify/client-http-sync.mjs [--keep]` | Ortak HTTP katmanı asset sync'i (docs/frontend/client-data-layer.md "HTTP katmanı"), geçici workspace'te: platform tespiti + manifest seçimi, plan manifest'e yazmaz, köprü seçimi (legacy-admin / legacy-mobile / generated), yazma, ikinci apply boş, projeye ait `auth.ts` / `hooks.ts` korunur, değişen ortak dosya `differs`, eski `services/api.ts` notu, Express host'u Express kalır | saniyeler |
@@ -48,6 +50,7 @@ Varlik360 BE: `/Users/atakanatabey/Projects/AtaAllWorkspace/Varlik360/src/module
 | .NET üreticisi (`dotnet-efcore/`, şablonlar, asset'ler, parser, `dotnetBackend.ts`) | `regen-dotnet.mjs`, sonra `dotnet-e2e.mjs` (arka planda) |
 | Python CRUD katmanı (AlphaTerminal `core/crud`, `core/http/contract.py`, `modules/*/…_generated.py`) | AlphaTerminal `pytest tests/core/crud tests/modules/<m>`, sonra `dotnet-e2e.mjs --python-only` |
 | Python üreticisi (`python-fastapi/`, `templates/backend-python-fastapi/`, `generator-assets/python-fastapi/**`, `pythonBackend.ts`) | `python-e2e.mjs` (ya da hızlı döngüde `regen-python.mjs --no-docker --no-alphaterminal`, `python-bootstrap.mjs`); asset ya da şablon değiştiyse AlphaTerminal'e aynı kopya / yeniden generate + yukarıdaki satır |
+| Loglama (`commonLogging`, üç stack logging asset'i, `logging-scenarios.mjs`) | `logging-off-parity`; sonra `express-bootstrap`, `python-bootstrap`, `dotnet-e2e` (Postgres ve MongoDB) |
 | Python parser / içe aktarma / rapor (`parsers/python/**`, `pythonBackend.ts` PY7 kısmı, Python taraması) | `python-import.mjs`; tarama değiştiyse `regen-dotnet.mjs` (uygulama akışı) ve smoke |
 | Host commit'i (her host) | `drift-check <host> --generated` çıkış 0. Fark: asset'te `assets-sync <host> --diff`; generate dosyasında elle değişiklik K dosyaya / hook'a taşınır, Generator ilerlemişse host'ta generate |
 | Arayüz | Electron / tarayıcı kontrolü, **en son** |

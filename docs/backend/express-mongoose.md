@@ -111,6 +111,7 @@ Marker'lar (`// <ad>` … `// </ad>`, kaynak `utils/customBlockMarkers.ts`):
 - `api.normalOperations` normal `routes.ts`'te hangi uçların olacağını belirler. `BackendGenerator.resolveNormalApi`:
   - auth + ownership yoksa yazma işlemlerini düşürür;
   - `self` ownership'te `create`'i düşürür (`Normal API operations dropped` loglanır).
+- `api.normal: false` (`AuditLogs`): `routes.ts`, `service.ts`, normal kanca ve normal CRUD nesnesi üretilmez; yalnız admin kalır.
 - `normalOperations` yoksa (UI dışı çağıran) hepsi istenmiş sayılır. Manifest'te `api` yoksa `utils/moduleApiDetect.ts` seti mevcut modül dosyalarından okur.
 - Yeni modelde normal işlem yoksa route dosyası ve index enjeksiyonu yok. Var olan route dosyası yalnızca custom route'larla yeniden üretilir.
 - `ownership.kind: 'field'` → `CrudAuthScope = true` (auth kullanıcısının `userId`'si). Admin update `userId` değiştirebilir.
@@ -167,6 +168,10 @@ CRUD mesajları modül başına değil, host'un locale dosyalarında tek bir `cr
 ## Keşif
 
 Model keşfi `src/modules/**/*.model.ts` (yalnızca `src/models` değil). Stack önce tespit edilir; Express + Mongoose core'u başka stack'e kopyalanmaz.
+
+## Loglama
+
+Yeni projede loglama açıktır, diyalogda seçenek yoktur. `workspace.logging` yoksa audit dosyaları üretilmez. `src/core/logging/**` ve `response.helper.ts` core listededir, her host'ta vardır. Sözleşme: [logging.md](logging.md). Var olan host: `node scripts/host.mjs logging <host>` raporlar, `--apply` yazar.
 
 ## Açık konular
 

@@ -18,6 +18,7 @@ Model dosyası → Parser (stack'e özel) → NormalizedModel v2 → manifest v3
 | [backend/dotnet-efcore.md](backend/dotnet-efcore.md) | .NET 10 + EF Core: host düzeni, G / K dosyalar, partial'lar, servisler, ownership, parser, migration |
 | [backend/python-fastapi.md](backend/python-fastapi.md) | Python + FastAPI + MongoDB: yeni proje kurulumu, host düzeni, G / K dosyalar, hook'lar, alan türleri, `null` kuralı, modül testi, Pydantic içe aktarma |
 | [backend/auth.md](backend/auth.md) | Ortak auth katmanı (üç stack + istemciler): sözleşme, `Users` modeli, token, ilk admin, istemci auth üretimi |
+| [backend/logging.md](backend/logging.md) | Ortak loglama (üç stack): JSONL istek logu, işlem kaydı, maskeleme, `setAudit` |
 | [backend/rate-limit.md](backend/rate-limit.md) | Ortak rate limit planı (üç stack): profiller, env, bağlama, projelerde oluşan / silinen dosyalar. Uygulanmadı |
 | [frontend/admin-base-config.md](frontend/admin-base-config.md) | Admin FE config üretimi ve dosya kuralı |
 | [frontend/admin-host.md](frontend/admin-host.md) | Yeni admin paneli: tema, menü, login, store, i18n iskeleti |
