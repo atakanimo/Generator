@@ -34,7 +34,8 @@ export function parseBaseUrlFromBackend(backendPath: string): string {
     if (apiRoutes.length === 0) return '/api';
     const parts = apiRoutes[0].split('/').filter(p => p);
     if (parts[0] !== 'api') return apiRoutes[0];
-    return parts.length >= 2 ? `/${parts[0]}/${parts[1]}` : '/api';
+    // Only a version segment (`/api/v1/...`) belongs to the prefix; `/api/coins` is a module mount.
+    return parts.length >= 2 && /^v\d+$/i.test(parts[1]) ? `/${parts[0]}/${parts[1]}` : '/api';
   } catch (error) {
     log(`Error parsing base URL from backend | ${JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' })}`, 'error');
     return '/api';
