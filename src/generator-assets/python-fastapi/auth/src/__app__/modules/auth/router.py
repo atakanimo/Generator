@@ -5,6 +5,11 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 
 from __app__.api.deps import AdminDep, DbDep, UserDep
+
+# @if audit
+from __app__.core.audit import set_audit
+
+# @endif
 from __app__.core.auth.messages import auth_text
 from __app__.core.http.client_ip import client_ip
 from __app__.core.http.contract import ContractResponse, ContractRoute, contract_ok
@@ -75,6 +80,9 @@ async def admin_set_password(
     body: schemas.AdminSetPasswordBody, _admin: AdminDep, db: DbDep
 ) -> ContractResponse[None]:
     await service.admin_set_password(db, body.userId, body.newPassword)
+    # @if audit
+    set_audit(resource=body.userId)
+    # @endif
     return contract_ok(None, auth_text("passwordChanged"))
 
 

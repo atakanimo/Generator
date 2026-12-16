@@ -10,6 +10,10 @@ from typing import Any
 
 from bson import ObjectId
 from bson.errors import InvalidId
+# @if audit
+
+from __app__.core.audit import set_audit_actor
+# @endif
 
 # @if register|password-reset
 # @if google|apple
@@ -178,9 +182,19 @@ async def refresh(db: Database, token: str, client: dict[str, str | None]) -> Au
 
 async def logout(db: Database, token: str | None) -> None:
     if token:
+        # @if audit
+        row = await db[REFRESH_TOKENS].find_one_and_update(
+            {"tokenHash": sha256(token), "revokedAt": None}, {"$set": {"revokedAt": _now()}}
+        )
+        if row and row.get("userId"):
+            owner = await db[USERS].find_one({"_id": row["userId"]})
+            if owner:
+                set_audit_actor(str(owner["_id"]), str(owner.get("role") or "user"))
+        # @else
         await db[REFRESH_TOKENS].update_one(
             {"tokenHash": sha256(token), "revokedAt": None}, {"$set": {"revokedAt": _now()}}
         )
+        # @endif
 
 
 async def me(db: Database, user: dict[str, Any]) -> AuthUser:

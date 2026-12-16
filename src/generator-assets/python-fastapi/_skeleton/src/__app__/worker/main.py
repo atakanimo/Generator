@@ -14,6 +14,7 @@ import signal
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from __app__.core.db import close_mongo_connection, connect_to_mongo
+from __app__.core.logging import configure_logging
 
 log = logging.getLogger(__name__)
 
@@ -47,5 +48,5 @@ async def run() -> None:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO)
+    configure_logging(category="job")
     asyncio.run(run())

@@ -17,6 +17,7 @@ from pymongo.errors import DuplicateKeyError
 
 from ..errors.app_error import AppError
 from ..errors.common_codes import CommonErrorCodes
+from .audit import crud_write
 from .export import EXPORT_ROW_LIMIT, render_csv
 from .filters import build_filter_query
 from .ids import parse_id
@@ -41,6 +42,8 @@ if TYPE_CHECKING:
 
 class CrudService[TFilters: BaseModel, TCreate: BaseModel, TUpdate: BaseModel, TRow: BaseModel]:
     row_model: type[TRow]
+    # İşlem kaydındaki ad (`orders` → `orders.create`); üretilen servis verir. `None`: yazmalar bildirilmez.
+    audit_name: ClassVar[str | None] = None
     filter_fields: ClassVar[Mapping[str, FilterField]] = {}
     sort_fields: ClassVar[Mapping[str, str]] = {}
     unique_fields: ClassVar[tuple[str, ...]] = ()
@@ -158,6 +161,22 @@ class CrudService[TFilters: BaseModel, TCreate: BaseModel, TUpdate: BaseModel, T
         return rows[0]
 
     async def create(self, body: TCreate) -> TRow:
+        with crud_write(self.audit_name, "create") as write:
+            row, write.resource = await self._create(body)
+        return row
+
+    async def update(self, id: str, body: TUpdate) -> TRow:
+        with crud_write(self.audit_name, "update") as write:
+            row = await self._update(id, body)
+            write.resource, write.fields = id, sorted(body.model_fields_set)
+        return row
+
+    async def delete(self, id: str) -> None:
+        with crud_write(self.audit_name, "delete") as write:
+            await self._delete(id)
+            write.resource = id
+
+    async def _create(self, body: TCreate) -> tuple[TRow, str]:
         doc = to_storage(self.map_create(body))
         await self.check_relations(doc)
         await self.check_unique(doc, None)
@@ -168,9 +187,9 @@ class CrudService[TFilters: BaseModel, TCreate: BaseModel, TUpdate: BaseModel, T
         oid = await self._write(self.repository.insert(doc))
         row = await self._read_row(oid)
         await self.hooks.after_create(row)
-        return row
+        return row, str(oid)
 
-    async def update(self, id: str, body: TUpdate) -> TRow:
+    async def _update(self, id: str, body: TUpdate) -> TRow:
         current = await self._find(id)
         changes = to_storage(self.map_update(body))
         await self.check_relations(changes)
@@ -183,7 +202,7 @@ class CrudService[TFilters: BaseModel, TCreate: BaseModel, TUpdate: BaseModel, T
         await self.hooks.after_update(row)
         return row
 
-    async def delete(self, id: str) -> None:
+    async def _delete(self, id: str) -> None:
         current = await self._find(id)
         await self.hooks.before_delete(current)
         if not await self.repository.delete_by_id(current["_id"]):

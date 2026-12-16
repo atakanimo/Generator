@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Annotated, Any
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from __app__.core.config import settings
@@ -52,6 +52,7 @@ def decode_token(token: str) -> str:
 
 
 async def get_current_user(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     db: Annotated[Database, Depends(get_db)],
 ) -> CurrentUser:
@@ -63,7 +64,10 @@ async def get_current_user(
         raise HTTPException(status_code=401)
     if user.get("status") == "suspended":
         raise HTTPException(status_code=403)
-    return CurrentUser(id=str(user["_id"]), role=str(user.get("role") or "user"), doc=user)
+    current = CurrentUser(id=str(user["_id"]), role=str(user.get("role") or "user"), doc=user)
+    request.state.auth_user_id = current.id
+    request.state.auth_role = current.role
+    return current
 
 
 def require_admin(user: Annotated[CurrentUser, Depends(get_current_user)]) -> CurrentUser:
