@@ -16,7 +16,7 @@ import { sanitizeForLog, sanitizePath, sanitizeUrl } from '../../src/generator-a
 import { auditResourceId, runWithAuditState, setAudit, skipAudit, type AuditState } from '../../src/generator-assets/express-mongoose/audit/audit-context.ts';
 import { trackCrud } from '../../src/generator-assets/express-mongoose/services/crud-audit.ts';
 import { decideAuditWrite, routeAction } from '../../src/generator-assets/express-mongoose/audit/audit-auth-actions.ts';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isLogDate, listLogDates, queryLogs } from '../../src/generator-assets/express-mongoose/admin-ops/admin-logs.ts';
@@ -596,6 +596,34 @@ describe('user metrics (logging.md section 7)', () => {
       assert.equal(queries.length, 5);
     } finally {
       delete (globalThis as Record<string, unknown>).__usersStub;
+    }
+  });
+});
+
+describe('jsonl-writer (logging.md section 1)', () => {
+  it('reopens the day file when its folder is deleted while the stream is open', async () => {
+    const previous = process.env.LOG_DIR;
+    const dir = mkdtempSync(join(tmpdir(), 'jsonl-writer-'));
+    process.env.LOG_DIR = dir;
+    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+    try {
+      const { appendLogRecord } = await import('../../src/generator-assets/express-mongoose/logging/jsonl-writer.ts');
+      const line = (message: string) =>
+        ({ ts: new Date().toISOString(), level: 'info', category: 'app', message }) as Parameters<typeof appendLogRecord>[0];
+      const file = join(dir, 'app', `${getLocalDateKeyFor(new Date())}.jsonl`);
+      appendLogRecord(line('first'));
+      await wait(100);
+      assert.match(readFileSync(file, 'utf8'), /first/);
+      rmSync(join(dir, 'app'), { recursive: true, force: true });
+      await wait(1100);
+      appendLogRecord(line('second'));
+      await wait(100);
+      assert.ok(existsSync(file), 'day file is recreated');
+      assert.match(readFileSync(file, 'utf8'), /second/);
+    } finally {
+      if (previous === undefined) delete process.env.LOG_DIR;
+      else process.env.LOG_DIR = previous;
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

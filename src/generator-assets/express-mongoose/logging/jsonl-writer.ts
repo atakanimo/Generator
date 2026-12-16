@@ -6,12 +6,16 @@ import { readRetentionDays } from './retention';
 
 type ActiveStream = {
   dateKey: string;
+  filePath: string;
   stream: fs.WriteStream;
+  checkedAt: number;
 };
 
 const activeByCategory = new Map<LogCategory, ActiveStream>();
 const DATE_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
 let writeErrorReported = false;
+/** Açık dosyanın hâlâ yerinde olup olmadığına en sık bu aralıkla bakılır (ms). */
+const FILE_CHECK_INTERVAL_MS = 1000;
 
 function getFilePathFor(category: LogCategory, date: Date): string {
   return category === 'job' ? getDailyJobLogFilePathFor(date) : getDailyAppLogFilePathFor(date);
@@ -50,7 +54,14 @@ function ensureStream(category: LogCategory, date: Date): fs.WriteStream | null 
   try {
     const dateKey = getLocalDateKeyFor(date);
     const current = activeByCategory.get(category);
-    if (current && current.dateKey === dateKey) return current.stream;
+    if (current && current.dateKey === dateKey) {
+      const now = Date.now();
+      if (now - current.checkedAt < FILE_CHECK_INTERVAL_MS) return current.stream;
+      current.checkedAt = now;
+      // Açık dosya ya da klasörü silinirse (elle temizlik, purge) akış hata vermez, satırlar silinmiş dosyaya gider:
+      // dosya yoksa akış kapatılıp yeniden açılır.
+      if (fs.existsSync(current.filePath)) return current.stream;
+    }
     if (current) current.stream.end();
     pruneOldLogFiles(date);
     const filePath = getFilePathFor(category, date);
@@ -61,7 +72,7 @@ function ensureStream(category: LogCategory, date: Date): fs.WriteStream | null 
       // Hatalı akış kapanır; sonraki satır dosyayı yeniden açmayı dener.
       if (activeByCategory.get(category)?.stream === stream) activeByCategory.delete(category);
     });
-    activeByCategory.set(category, { dateKey, stream });
+    activeByCategory.set(category, { dateKey, filePath, stream, checkedAt: Date.now() });
     return stream;
   } catch (error) {
     reportWriteError(error);
