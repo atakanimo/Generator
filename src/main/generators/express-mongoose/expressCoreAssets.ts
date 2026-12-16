@@ -253,4 +253,9 @@ export const EXPRESS_LOGGING_FILES: readonly CoreBootstrapFile[] = [
   { sourceRelativePath: 'src/generator-assets/express-mongoose/audit/audit-indexes.ts', targetRelativePath: 'src/core/audit/audit-indexes.ts' },
   { sourceRelativePath: 'src/generator-assets/express-mongoose/audit/request-log.middleware.ts', targetRelativePath: 'src/core/audit/request-log.middleware.ts' },
   { sourceRelativePath: 'src/generator-assets/express-mongoose/audit/module/audit-logs.hooks.ts', targetRelativePath: 'src/modules/audit-logs/audit-logs.hooks.ts', createOnly: true },
+  // Admin log and metric endpoints (logging.md §7). Logging implies auth (`Users`, admin middleware); mounted at `/api/admin`.
+  { sourceRelativePath: 'src/generator-assets/express-mongoose/admin-ops/admin-logs.ts', targetRelativePath: 'src/core/admin-ops/admin-logs.ts' },
+  { sourceRelativePath: 'src/generator-assets/express-mongoose/admin-ops/admin-traffic.ts', targetRelativePath: 'src/core/admin-ops/admin-traffic.ts' },
+  { sourceRelativePath: 'src/generator-assets/express-mongoose/admin-ops/admin-users.ts', targetRelativePath: 'src/core/admin-ops/admin-users.ts' },
+  { sourceRelativePath: 'src/generator-assets/express-mongoose/admin-ops/admin-ops.routes.ts', targetRelativePath: 'src/core/admin-ops/admin-ops.routes.ts' }
 ];

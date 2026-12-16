@@ -8,8 +8,14 @@ export function readRetentionDays(name: string, fallback: number): number {
   return Number(raw.trim());
 }
 
+/** Yavaş istek eşiği (ms, varsayılan 1000); admin trafik metriği okur. Kural retention ile aynı. */
+export function readSlowRequestMs(): number {
+  return readRetentionDays('SLOW_REQUEST_MS', 1000);
+}
+
 /** Hepsi açılışta okunur; geçersiz değer uygulamayı düşürür. */
 export function assertLoggingEnv(): void {
   readRetentionDays('LOG_RETENTION_DAYS', 30);
   readRetentionDays('AUDIT_RETENTION_DAYS', 365);
+  readSlowRequestMs();
 }

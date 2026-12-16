@@ -112,6 +112,7 @@ Sınırı aşan metin kesilir. 8 KB'ı aşan `details` yerine `{ "truncated": tr
 | `LOG_DIR` | `logs` | çalışma dizinine göre |
 | `LOG_RETENTION_DAYS` | `30` | `0` = silme |
 | `AUDIT_RETENTION_DAYS` | `365` | `0` = silme |
+| `SLOW_REQUEST_MS` | `1000` | §7 yavaş istek eşiği |
 
 Geçersiz değer (sayı değil, negatif) açılışta açık hata verir.
 
@@ -142,6 +143,42 @@ Birden çok çağrıda dolu gelen alan öncekinin yerine geçer, `details` birle
 - Tabanı kullanmadan doğrudan modele yazan servis adını bildirmiş olmaz: giriş yapmış kullanıcıda kayıt yedek adla (route yolundan), id'siz düşer. Bu yüzden böyle bir servisi çağıran custom uç adını kendisi bildirir.
 - Taban, istek dışında (job, script) ve loglaması olmayan projede hiçbir şey yapmaz.
 
+### 7. Admin log ve metrik uçları
+
+Loglama açık ve auth varken üretilir; üç stack'te aynı yol ve aynı JSON. `{api}` projenin API kökü: Express ve .NET `/api`, Python `/api/v1`. Hepsi yalnız admin (diğerine 403), hepsi okuma: `skipAudit` çağırır, `audit_logs`'a yazılmaz. Yanıt standart zarfın `data`'sındadır. Elle yazılmış log/trafik/kullanıcı sayısı uçları bunlarla değiştirilir; projeye özgü metrikler (iş verisi, tazelik, kuyruk) projede kalır ve aynı `{api}/admin/metrics/...` altına eklenebilir.
+
+| Uç | Sorgu | `data` |
+| --- | --- | --- |
+| `GET {api}/admin/logs/dates` | `category=app\|jobs` | `string[]`: dosyası olan günler, yeniden eskiye |
+| `GET {api}/admin/logs` | `category`, `date` (YYYY-MM-DD, zorunlu), `page` (1), `limit` (100, en çok 500), `level`, `event`, `q` | `{ items, total, currentPage, currentLimit }` |
+| `GET {api}/admin/metrics/traffic` | `range=1h\|2h\|7d\|1mo` (yanlışsa `7d`) | aşağıda |
+| `GET {api}/admin/metrics/users` | — | `{ total, active, verified, new7d, new30d, byProvider: { password, google, apple }, generatedAt }` |
+
+Log listesi:
+
+- `category` boşsa `app`; `app` ve `jobs` dışındaki değer 400. Kaynak yalnız §1'deki dosya: `category=jobs` → `{LOG_DIR}/jobs/{date}.jsonl`. `page` / `limit` sayı değilse varsayılan kullanılır; aralık dışıysa sınıra çekilir (`page` ≥ 1, `limit` 1–500). Dosya yoksa boş liste döner, hata değil. Geçersiz `date` / `category` 400.
+- `items` §1 satırlarıdır, dosyadaki haliyle, en yeni önce. Bozuk satır atlanır.
+- `level` tam eşleşme. `event` ve `q` büyük/küçük harf duyarsız içerir: `q` `message` ve `url`'de aranır.
+
+Trafik (yalnız `app` dosyasındaki `http.response` satırları):
+
+| Alan | |
+| --- | --- |
+| `range` | uygulanan aralık |
+| `points[]` | `{ label, count, errors, slow }`. `1h`: 12 × 5 dk, `2h`: 24 × 5 dk, `7d`: 7 gün, `1mo`: 30 gün; eskiden yeniye. Dakikalık `label` `HH:mm`, günlük `YYYY-MM-DD` (yerel saat) |
+| `todayTotal`, `todayErrors`, `todaySlow` | bugünün dosyası |
+| `errorRate` | `todayErrors / todayTotal`, istek yoksa `0` |
+| `p95Ms` | bugünkü `durationMs` 95. yüzdelik (en yakın sıra: sıralı listede `ceil(0.95·n)`. değer), istek yoksa `null` |
+| `slowThresholdMs` | `SLOW_REQUEST_MS` |
+| `slowest[]` | bugünün en yavaş 10 isteği: `{ ts, method, url, statusCode, durationMs }` (`url` sorgusuz) |
+| `generatedAt` | ISO-8601 |
+
+`errors` = `statusCode >= 500`. `slow` = `durationMs >= SLOW_REQUEST_MS` (env, varsayılan `1000`; geçersizse açılışta hata, §4 gibi).
+
+Kullanıcı sayıları auth sözleşmesindeki alanlardan: `active` = `status == 'active'`, `verified` = `emailVerified`, `new7d` / `new30d` = `createdAt` son 7 / 30 gün. `byProvider` = `provider` alanına göre sayı (üç anahtar her zaman döner, yoksa `0`). Projeler kullanıcı sayısını kendi ucunda tekrar saymaz; ana sayfa da bu ucu kullanır.
+
+Admin ekranları `@atakanimo/ata-admin-base`'tedir: `AtaLogsPage` (gün, kategori, seviye, event, arama, satır ayrıntısı) ve `AtaOpsMetrics` (trafik grafiği, hata oranı, p95, en yavaş istekler, kullanıcı sayıları). Admin iskeleti ikisini menüye kaydeder (`pages/Metrics`, `pages/SystemLogs`; `Logs` adı iskeletin `.gitignore`'undaki `logs` satırına takılır). API kökü `AtaAdminProvider apiBase` ile verilir (iskelette `APP_CONFIG.apiPrefix`), istek `dataProvider.get` üzerinden gider; özel provider kullanan proje ekrana `http` verir. Proje kendi bölümlerini `AtaOpsMetrics`'e `cards` ve `children` ile, log satırı düğmelerini `AtaLogsPage`'e `detailActions` ile ekler. Sorgudaki kategori `jobs`, satırdaki `category` `job`'dur.
+
 ## Dosya yerleri
 
 `workspace.logging` yokken Python ve .NET ağaçları kopyalanmaz. Express'te `src/core/logging/**` ile `src/core/response/response.helper.ts` core listededir (her projede vardır). CRUD tabanının bildirdiği bağlantı dosyası da her projededir ve dinleyen yoksa etkisizdir: Express `src/core/services/crud-audit.ts`, Python `core/crud/audit.py`, .NET `Application/Common/Services/CrudAudit.cs`. `src/core/audit/**` core listeye girmez.
@@ -162,6 +199,10 @@ Asset: `src/generator-assets/express-mongoose/`. Audit ve admin-ops dosyaları `
 | `src/core/audit/request-log.middleware.ts` | `response.helper` yazmadıysa `http.response` |
 | `src/modules/audit-logs/audit-logs.hooks.ts` | K. `actorEmail` |
 | `src/core/logging/retention.ts` | `readSlowRequestMs`, `assertLoggingEnv` |
+| `src/core/admin-ops/admin-logs.ts` | §7 log günleri ve listesi |
+| `src/core/admin-ops/admin-traffic.ts` | §7 trafik |
+| `src/core/admin-ops/admin-users.ts` | §7 kullanıcı sayıları |
+| `src/core/admin-ops/admin-ops.routes.ts` | dört uç, `skipAudit` |
 
 İskelet: `src/app.ts` sırası `requestId`, `requestContext`, `requestLog`, `audit`, `i18n`. `src/index.ts` içinde `connectDB` sonrası `ensureAuditIndexes()`. `src/app.ts` içinde `app.use('/api/admin', adminOpsRoutes)`, 404 handler'ından önce.
 
@@ -183,6 +224,8 @@ Asset: `src/generator-assets/python-fastapi/logging/`. `core/` altına konmaz. H
 | `core/audit/middleware.py` | `AuditMiddleware` |
 | `core/audit/writer.py` | `audit_logs`, `ensure_audit_indexes` |
 | `modules/audit_logs/hooks.py` | K. `actorEmail` |
+| `core/logging/reader.py` | §7 log günleri, satır listesi, trafik |
+| `api/admin_logs.py` | §7 uçları; `api/main.py` bağlar |
 
 İskelet: `api/main.py` (`configure_logging`, middleware, index, `admin_logs_router`), `worker/main.py` (`configure_logging(category="job")`), `api/deps.py` (aktör).
 
@@ -210,6 +253,7 @@ Asset: `src/generator-assets/dotnet-efcore/logging/`. `Api` / `Application` / `D
 | `Api/Logging/AuditAuthActions.cs` | Auth tablosu |
 | `Api/Logging/AuditResultExtensions.cs` | `result.Audit(...)` |
 | `Api/Logging/CommonLoggingExtensions.cs` | `UseCommonLogging`; §7 uçlarını da eşler |
+| `Api/Logging/AdminLogEndpoints.cs` | §7 uçları, kullanıcı sayıları |
 | `Infrastructure/Logging/LogFileReader.cs` | log günleri ve listesi |
 | `Infrastructure/Logging/TrafficMetrics.cs` | trafik özeti |
 

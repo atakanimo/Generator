@@ -10,6 +10,7 @@ public static class CommonLoggingExtensions
     {
         app.UseMiddleware<RequestLogMiddleware>();
         app.UseMiddleware<AuditMiddleware>();
+        app.MapAdminLogEndpoints();
         return app;
     }
 }

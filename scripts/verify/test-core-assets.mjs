@@ -35,6 +35,17 @@ await build({
       setup(api) {
         api.onResolve({ filter: /^@core\/errors\/error\.helper$/ }, () => ({ path: 'error-helper', namespace: 'stub' }));
         api.onResolve({ filter: /^@core\/services\/crud-audit$/ }, () => ({ path: join(root, 'src/generator-assets/express-mongoose/services/crud-audit.ts') }));
+        // Admin log / traffic assets (logging.md §7) import their siblings by host alias; `src/core/<dir>` = asset `<dir>`.
+        api.onResolve({ filter: /^@core\/(logging|admin-ops)\/[\w.-]+$/ }, (args) => ({
+          path: join(root, 'src/generator-assets/express-mongoose', `${args.path.slice('@core/'.length)}.ts`)
+        }));
+        // `admin-users` counts through the host's Users model; the test drives it with `globalThis.__usersStub`.
+        api.onResolve({ filter: /^@modules\/users\/users\.model$/ }, () => ({ path: 'users-model', namespace: 'stub' }));
+        api.onLoad({ filter: /^users-model$/, namespace: 'stub' }, () => ({
+          contents:
+            'export const Users = { countDocuments: (q) => globalThis.__usersStub.countDocuments(q), aggregate: (p) => globalThis.__usersStub.aggregate(p) };',
+          loader: 'js'
+        }));
         api.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
           contents:
             'export const HandleServiceError = (error, opts) => ({ isSuccess: false, data: null, uiMessage: null, errorData: { message: String(error?.message ?? error), header: opts?.context ?? "", code: 500 } });',

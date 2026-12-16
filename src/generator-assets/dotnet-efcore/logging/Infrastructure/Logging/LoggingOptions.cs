@@ -11,14 +11,17 @@ public sealed class LoggingOptions
     public string Category { get; }
     public int LogRetentionDays { get; }
     public int AuditRetentionDays { get; }
+    /// <summary><c>SLOW_REQUEST_MS</c>: admin trafik özetinde yavaş istek eşiği.</summary>
+    public int SlowRequestMs { get; }
 
-    private LoggingOptions(string serviceName, string logDirectory, string category, int logRetentionDays, int auditRetentionDays)
+    private LoggingOptions(string serviceName, string logDirectory, string category, int logRetentionDays, int auditRetentionDays, int slowRequestMs)
     {
         ServiceName = serviceName;
         LogDirectory = logDirectory;
         Category = category;
         LogRetentionDays = logRetentionDays;
         AuditRetentionDays = auditRetentionDays;
+        SlowRequestMs = slowRequestMs;
     }
 
     /// <param name="category"><c>app</c> (API) ya da <c>job</c> (worker süreci); dosyayı belirler.</param>
@@ -36,7 +39,8 @@ public sealed class LoggingOptions
             string.IsNullOrEmpty(directory) ? "logs" : directory,
             category,
             ParseDays(configuration["LOG_RETENTION_DAYS"], "LOG_RETENTION_DAYS", 30),
-            ParseDays(configuration["AUDIT_RETENTION_DAYS"], "AUDIT_RETENTION_DAYS", 365));
+            ParseDays(configuration["AUDIT_RETENTION_DAYS"], "AUDIT_RETENTION_DAYS", 365),
+            ParseDays(configuration["SLOW_REQUEST_MS"], "SLOW_REQUEST_MS", 1000));
     }
 
     /// <summary>Boş değer varsayılanı kullanır. Sayı değilse ya da negatifse fırlatır.</summary>

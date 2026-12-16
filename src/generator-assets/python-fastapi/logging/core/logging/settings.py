@@ -32,6 +32,12 @@ def audit_retention_days() -> int:
     return retention_days("AUDIT_RETENTION_DAYS", 365)
 
 
+def slow_request_ms() -> int:
+    """Admin trafik metriğinde yavaş istek eşiği (docs/backend/logging.md §7)."""
+    return retention_days("SLOW_REQUEST_MS", 1000)
+
+
 def assert_logging_env() -> None:
     log_retention_days()
     audit_retention_days()
+    slow_request_ms()

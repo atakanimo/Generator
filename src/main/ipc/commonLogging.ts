@@ -229,6 +229,13 @@ function manualSteps(host: HostRef): string[] {
         'app.use(auditMiddleware);'
       ].join('\n'));
     }
+    if (!textHas(app, 'adminOpsRoutes')) {
+      steps.push([
+        'src/app.ts — admin log ve metrik uçları (logging.md §7), 404 handler\'ından önce. Elle yazılmış /api/admin/logs ve /metrics/traffic uçları varsa kaldırın:',
+        "import adminOpsRoutes from '@core/admin-ops/admin-ops.routes';",
+        "app.use('/api/admin', adminOpsRoutes);"
+      ].join('\n'));
+    }
     const index = join(root, 'src/index.ts');
     if (!textHas(index, 'assertLoggingEnv') || !textHas(index, 'ensureAuditIndexes')) {
       steps.push([
@@ -260,6 +267,13 @@ function manualSteps(host: HostRef): string[] {
         'app.add_middleware(AuditMiddleware)',
         'app.add_middleware(RequestLogMiddleware)',
         'await ensure_audit_indexes(get_db())'
+      ].join('\n'));
+    }
+    if (!textHas(main, 'admin_logs')) {
+      steps.push([
+        `src/${host.pkg}/api/main.py — diğer router'ların yanına (docs/backend/logging.md §7):`,
+        `from ${host.pkg}.api.admin_logs import router as admin_logs_router`,
+        'app.include_router(admin_logs_router, prefix=settings.API_PREFIX)'
       ].join('\n'));
     }
     const deps = join(root, 'src', host.pkg, 'api/deps.py');
@@ -297,7 +311,7 @@ function manualSteps(host: HostRef): string[] {
     ].join('\n'));
   }
   const name = host.stack === 'nodejs-mongoose' ? host.pkg : host.app.toLowerCase();
-  const env = [`SERVICE_NAME=${name}`, 'LOG_DIR=logs', 'LOG_RETENTION_DAYS=30', 'AUDIT_RETENTION_DAYS=365'].filter((line) => !hasEnvKey(root, line.split('=')[0]));
+  const env = [`SERVICE_NAME=${name}`, 'LOG_DIR=logs', 'LOG_RETENTION_DAYS=30', 'AUDIT_RETENTION_DAYS=365', 'SLOW_REQUEST_MS=1000'].filter((line) => !hasEnvKey(root, line.split('=')[0]));
   if (env.length) steps.push(['.env içine:', ...env].join('\n'));
   if (!/^\/?logs\/?\s*$/m.test(readText(join(root, '.gitignore')))) steps.push('.gitignore içine: logs/');
   const compose = composeFile(root);

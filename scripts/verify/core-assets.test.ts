@@ -16,6 +16,14 @@ import { sanitizeForLog, sanitizePath, sanitizeUrl } from '../../src/generator-a
 import { auditResourceId, runWithAuditState, setAudit, skipAudit, type AuditState } from '../../src/generator-assets/express-mongoose/audit/audit-context.ts';
 import { trackCrud } from '../../src/generator-assets/express-mongoose/services/crud-audit.ts';
 import { decideAuditWrite, routeAction } from '../../src/generator-assets/express-mongoose/audit/audit-auth-actions.ts';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { isLogDate, listLogDates, queryLogs } from '../../src/generator-assets/express-mongoose/admin-ops/admin-logs.ts';
+import { computeTraffic, normalizeTrafficRange, percentile, type HttpLine } from '../../src/generator-assets/express-mongoose/admin-ops/admin-traffic.ts';
+import { computeUserMetrics, toProviderCounts } from '../../src/generator-assets/express-mongoose/admin-ops/admin-users.ts';
+import { assertLoggingEnv, readSlowRequestMs } from '../../src/generator-assets/express-mongoose/logging/retention.ts';
+import { getLocalDateKeyFor } from '../../src/generator-assets/express-mongoose/logging/daily-log-file-path.ts';
 
 const requireFromHost = createRequire(`${process.env.VARLIK360}/package.json`);
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -372,5 +380,222 @@ describe('trackCrud (shared CRUD base → audit)', () => {
   });
   it('outside a request it only runs the write', async () => {
     assert.deepEqual(await trackCrud('orders', 'create', ok, () => ({})), { isSuccess: true });
+  });
+});
+
+describe('admin logs (logging.md section 7)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'admin-logs-'));
+  const previous = process.env.LOG_DIR;
+  const line = (record: Record<string, unknown>) => JSON.stringify(record);
+  process.env.LOG_DIR = dir;
+  mkdirSync(join(dir, 'app'), { recursive: true });
+  writeFileSync(join(dir, 'app', '2026-12-01.jsonl'), '');
+  writeFileSync(join(dir, 'app', 'notes.txt'), 'x');
+  writeFileSync(
+    join(dir, 'app', '2026-12-02.jsonl'),
+    [
+      line({ ts: '2026-12-02T10:00:00.000Z', level: 'info', message: 'GET /api/orders', event: 'http.response', url: '/api/orders?x=1' }),
+      '{broken',
+      line({ ts: '2026-12-02T10:01:00.000Z', level: 'error', message: 'boom', event: 'audit.write-failed', url: null }),
+      line({ ts: '2026-12-02T10:02:00.000Z', level: 'info', message: 'POST /api/Payments', event: 'http.response', url: '/api/payments' }),
+      ''
+    ].join('\n')
+  );
+
+  it('dates: only YYYY-MM-DD.jsonl, newest first; missing folder is an empty list', () => {
+    assert.deepEqual(listLogDates('app'), ['2026-12-02', '2026-12-01']);
+    assert.deepEqual(listLogDates('jobs'), []);
+  });
+
+  it('list: file order reversed, broken line skipped, records as written', () => {
+    const page = queryLogs({ category: 'app', date: '2026-12-02' });
+    assert.equal(page.total, 3);
+    assert.deepEqual(page.items.map(item => item.message), ['POST /api/Payments', 'boom', 'GET /api/orders']);
+    assert.equal(page.items[2].url, '/api/orders?x=1');
+    assert.deepEqual([page.currentPage, page.currentLimit], [1, 100]);
+  });
+
+  it('missing file is an empty page, not an error', () => {
+    assert.deepEqual(queryLogs({ category: 'jobs', date: '2026-12-02', page: 2, limit: 10 }), { items: [], total: 0, currentPage: 2, currentLimit: 10 });
+  });
+
+  it('level exact; event and q case-insensitive contains; q searches message and url', () => {
+    assert.equal(queryLogs({ category: 'app', date: '2026-12-02', level: 'error' }).total, 1);
+    assert.equal(queryLogs({ category: 'app', date: '2026-12-02', level: 'err' }).total, 0);
+    assert.equal(queryLogs({ category: 'app', date: '2026-12-02', event: 'HTTP.RESP' }).total, 2);
+    assert.equal(queryLogs({ category: 'app', date: '2026-12-02', q: 'payments' }).total, 1);
+    assert.equal(queryLogs({ category: 'app', date: '2026-12-02', q: 'x=1' }).total, 1);
+  });
+
+  it('paging and the 500 cap', () => {
+    const page = queryLogs({ category: 'app', date: '2026-12-02', page: 2, limit: 2 });
+    assert.deepEqual(page.items.map(item => item.message), ['GET /api/orders']);
+    assert.equal(queryLogs({ category: 'app', date: '2026-12-02', limit: 9999 }).currentLimit, 500);
+  });
+
+  it('isLogDate rejects impossible days', () => {
+    assert.equal(isLogDate('2026-02-28'), true);
+    assert.equal(isLogDate('2026-02-30'), false);
+    assert.equal(isLogDate('2026-2-3'), false);
+  });
+
+  it('cleanup', () => {
+    rmSync(dir, { recursive: true, force: true });
+    if (previous === undefined) delete process.env.LOG_DIR;
+    else process.env.LOG_DIR = previous;
+  });
+});
+
+describe('admin traffic (logging.md section 7)', () => {
+  const now = new Date(2026, 11, 17, 14, 7, 30);
+  const at = (d: Date, statusCode: number, durationMs: number, url = '/api/x?y=1'): HttpLine => ({
+    ts: d.toISOString(),
+    time: d.getTime(),
+    method: 'GET',
+    url,
+    statusCode,
+    durationMs
+  });
+  const today = getLocalDateKeyFor(now);
+  const yesterdayDate = new Date(2026, 11, 16, 23, 0, 0);
+  const files: Record<string, HttpLine[]> = {
+    [today]: [
+      at(new Date(2026, 11, 17, 14, 6, 0), 200, 20),
+      at(new Date(2026, 11, 17, 14, 1, 0), 500, 1500, '/api/slow?token=[redacted]'),
+      at(new Date(2026, 11, 17, 13, 10, 0), 503, 999),
+      at(new Date(2026, 11, 17, 9, 0, 0), 404, 1000)
+    ],
+    [getLocalDateKeyFor(yesterdayDate)]: [at(yesterdayDate, 200, 5)]
+  };
+  const read = (key: string) => files[key] ?? [];
+  const opts = { now, slowMs: 1000, read };
+
+  it('range falls back to 7d', () => {
+    assert.equal(normalizeTrafficRange('5m'), '7d');
+    assert.equal(normalizeTrafficRange(undefined), '7d');
+    assert.equal(computeTraffic('nope', opts).range, '7d');
+  });
+
+  it('1h: 12 five-minute buckets, oldest first, the last holds now', () => {
+    const t = computeTraffic('1h', opts);
+    assert.equal(t.points.length, 12);
+    assert.equal(t.points[11].label, '14:05');
+    assert.equal(t.points[0].label, '13:10');
+    assert.deepEqual(t.points[11], { label: '14:05', count: 1, errors: 0, slow: 0 });
+    assert.deepEqual(t.points[10], { label: '14:00', count: 1, errors: 1, slow: 1 });
+    assert.deepEqual(t.points[0], { label: '13:10', count: 1, errors: 1, slow: 0 });
+  });
+
+  it('2h: 24 buckets', () => {
+    const t = computeTraffic('2h', opts);
+    assert.equal(t.points.length, 24);
+    assert.equal(t.points[0].label, '12:10');
+  });
+
+  it('7d and 1mo: local days, oldest first', () => {
+    const week = computeTraffic('7d', opts);
+    assert.equal(week.points.length, 7);
+    assert.equal(week.points[6].label, today);
+    assert.deepEqual(week.points[5], { label: '2026-12-16', count: 1, errors: 0, slow: 0 });
+    assert.deepEqual(week.points[6], { label: today, count: 4, errors: 2, slow: 2 });
+    assert.equal(computeTraffic('1mo', opts).points.length, 30);
+    assert.equal(computeTraffic('1mo', opts).points[0].label, '2026-11-18');
+  });
+
+  it('today totals, error rate, p95, threshold and slowest (url without query)', () => {
+    const t = computeTraffic('1h', opts);
+    assert.deepEqual([t.todayTotal, t.todayErrors, t.todaySlow], [4, 2, 2]);
+    assert.equal(t.errorRate, 0.5);
+    assert.equal(t.p95Ms, 1500);
+    assert.equal(t.slowThresholdMs, 1000);
+    assert.deepEqual(t.slowest.map(row => row.durationMs), [1500, 1000, 999, 20]);
+    assert.deepEqual(t.slowest[0], { ts: files[today][1].ts, method: 'GET', url: '/api/slow', statusCode: 500, durationMs: 1500 });
+  });
+
+  it('no requests: zero rate, null p95, empty slowest', () => {
+    const t = computeTraffic('7d', { ...opts, read: () => [] });
+    assert.deepEqual([t.todayTotal, t.errorRate, t.p95Ms, t.slowest.length], [0, 0, null, 0]);
+  });
+
+  it('slowest keeps ten', () => {
+    const many = Array.from({ length: 15 }, (_, i) => at(new Date(2026, 11, 17, 10, i), 200, i));
+    const t = computeTraffic('7d', { ...opts, read: key => (key === today ? many : []) });
+    assert.equal(t.slowest.length, 10);
+    assert.equal(t.slowest[0].durationMs, 14);
+  });
+
+  it('percentile is nearest-rank', () => {
+    assert.equal(percentile(Array.from({ length: 100 }, (_, i) => i + 1), 95), 95);
+    assert.equal(percentile([7], 95), 7);
+    assert.equal(percentile([], 95), null);
+  });
+});
+
+describe('SLOW_REQUEST_MS (logging.md section 4)', () => {
+  const previous = process.env.SLOW_REQUEST_MS;
+  const restore = () => {
+    if (previous === undefined) delete process.env.SLOW_REQUEST_MS;
+    else process.env.SLOW_REQUEST_MS = previous;
+  };
+  it('defaults to 1000, reads a number, rejects invalid at startup', () => {
+    delete process.env.SLOW_REQUEST_MS;
+    assert.equal(readSlowRequestMs(), 1000);
+    process.env.SLOW_REQUEST_MS = '250';
+    assert.equal(readSlowRequestMs(), 250);
+    for (const bad of ['-1', 'abc', '1.5']) {
+      process.env.SLOW_REQUEST_MS = bad;
+      assert.throws(() => assertLoggingEnv(), /SLOW_REQUEST_MS/);
+    }
+    restore();
+  });
+});
+
+describe('user metrics (logging.md section 7)', () => {
+  it('byProvider always has the three keys; unknown providers are not counted', () => {
+    assert.deepEqual(toProviderCounts([]), { password: 0, google: 0, apple: 0 });
+    assert.deepEqual(
+      toProviderCounts([
+        { _id: 'password', count: 3 },
+        { _id: 'google', count: 2 },
+        { _id: 'github', count: 9 },
+        { _id: null, count: 1 }
+      ]),
+      { password: 3, google: 2, apple: 0 }
+    );
+  });
+
+  it('computeUserMetrics returns counts, byProvider and generatedAt', async () => {
+    const now = new Date('2026-12-17T10:00:00.000Z');
+    const queries: unknown[] = [];
+    (globalThis as Record<string, unknown>).__usersStub = {
+      countDocuments: async (query: Record<string, unknown>) => {
+        queries.push(query);
+        if ('status' in query) return 4;
+        if ('emailVerified' in query) return 3;
+        if ('createdAt' in query) {
+          const since = (query.createdAt as { $gte: Date }).$gte.getTime();
+          return now.getTime() - since === 7 * 24 * 60 * 60_000 ? 1 : 2;
+        }
+        return 5;
+      },
+      aggregate: async () => [
+        { _id: 'password', count: 4 },
+        { _id: 'apple', count: 1 }
+      ]
+    };
+    try {
+      assert.deepEqual(await computeUserMetrics(now), {
+        total: 5,
+        active: 4,
+        verified: 3,
+        new7d: 1,
+        new30d: 2,
+        byProvider: { password: 4, google: 0, apple: 1 },
+        generatedAt: now.toISOString()
+      });
+      assert.equal(queries.length, 5);
+    } finally {
+      delete (globalThis as Record<string, unknown>).__usersStub;
+    }
   });
 });

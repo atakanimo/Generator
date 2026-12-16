@@ -1,6 +1,7 @@
 """API giriş noktası: `uvicorn __app__.api.main:app`.
 
-`create_app()` middleware'leri, sağlık ucunu, auth uçlarını (`modules/auth`) ve üretilen admin CRUD router'larını (`routers_generated.py`) bağlar;
+`create_app()` middleware'leri, sağlık ucunu, auth uçlarını (`modules/auth`), admin log / metrik uçlarını
+(`api/admin_logs.py`) ve üretilen admin CRUD router'larını (`routers_generated.py`) bağlar;
 açılışta üretilen modüllerin index'leri kurulur (`indexes_generated.py`).
 Elle yazılan router'lar da burada eklenir.
 """
@@ -15,6 +16,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from __app__.api.admin_logs import router as admin_logs_router
 from __app__.api.indexes_generated import ensure_crud_indexes
 from __app__.api.routers_generated import ADMIN_CRUD_ROUTERS
 from __app__.core.audit import AuditMiddleware, ensure_audit_indexes
@@ -95,6 +97,8 @@ def create_app() -> FastAPI:
 
     app.include_router(health_router, prefix=settings.API_PREFIX)
     app.include_router(auth_router, prefix=settings.API_PREFIX)
+    # Admin log ve metrik uçları (docs/backend/logging.md §7).
+    app.include_router(admin_logs_router, prefix=settings.API_PREFIX)
     for router in ADMIN_CRUD_ROUTERS:
         app.include_router(router, prefix=settings.API_PREFIX)
     return app
