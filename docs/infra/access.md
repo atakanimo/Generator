@@ -57,13 +57,14 @@ Git'te kalan ama gizli olmayanlar: mobil `.env.dev` / `.env.prod` ve admin `.env
 
 Git geçmişinde kalanlar: `serviceAccountKey.json` (Varlik360), `AuthKey_S9XS58AJBT.p8` (Varlik360, CeyizDefterim), AlphaTerminal `tests/e2e/.env`. Dosyalar git'ten çıkarıldı ama eski commit'lerde duruyor; anahtarlar yenilenmeli (Firebase'de yeni servis hesabı anahtarı, App Store Connect'te yeni API anahtarı, e2e hesaplarının şifresi).
 
-## Deploy betiklerindeki sabit sunucu adresleri
+## Deploy betiklerindeki sunucu adresleri (`Generator/infra/hosts.env`)
 
-Projelerde hâlâ IP yazan yerler (Generator'dan okumaya geçince kalkar, bkz. tasima-plani.md "Faz D"):
+Tüm projeler sunucu adreslerini tek kaynaktan — [`Generator/infra/hosts.env`](../../infra/hosts.env) (`SERVER_A_HOST`, `SERVER_B_HOST`) — okur (`HOSTS_ENV_FILE` ile override edilebilir):
 
-| Dosya | Adres |
+| Dosya | Okunan değişken |
 | --- | --- |
-| `AlphaTerminal/Jenkinsfile` | `root@138.199.239.103` (7 yer) |
-| `Varlik360-Backend-Admin-App/Jenkinsfile` | `root@138.199.239.103` (4 yer) |
-| `SharedFrame/scripts/deploy.sh` | `root@49.13.143.139` (varsayılan) |
-| `CeyizDefterim/scripts/deploy.sh` | `root@49.13.143.139` (varsayılan) |
+| `AlphaTerminal/Jenkinsfile` | `SERVER_A_HOST` (`stage('Sunucu')`) |
+| `Varlik360-Backend-Admin-App/Jenkinsfile` | `SERVER_A_HOST` (`stage('Sunucu')`) |
+| `SharedFrame/scripts/deploy.sh` | `SERVER_A_HOST` (`prod`) / `SERVER_B_HOST` (`staging`) |
+| `SharedFrame/scripts/staging-tunnel.sh` | `SERVER_B_HOST` |
+| `CeyizDefterim/scripts/deploy.sh` | `SERVER_B_HOST` |

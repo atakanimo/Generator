@@ -27,15 +27,19 @@ Karar 2026-12-17. Sunucu bilgileri: [servers.md](servers.md). Bu belge yapılaca
 
 Mimari farkı: A x86_64, B arm64. Image'lar sunucuda build edildiği için kod tarafı sorun değil. Postgres volume'u **kopyalanmaz**, `pg_dump` / `pg_restore` ile taşınır. Medya Cloudflare R2'de, sunucuda değil; taşınmaz.
 
-1. [ ] `deploy.sh`'yi ortam parametreli yap (Faz 2'deki yapı); prod hedefi `root@138.199.239.103:/opt/sharedframe`.
-2. [ ] A'ya `.env`'yi kopyala, `scripts/deploy.sh all` ile stack'i ayağa kaldır (DNS henüz B'de).
-3. [ ] Bakım penceresi: B'de api + worker'ı durdur → `pg_dump -Fc` → A'da `pg_restore` → A'da api + worker başlat.
-4. [ ] Hostinger'da `@`, `www`, `api`, `admin` A kayıtlarını `138.199.239.103` yap. TTL önceden düşürülürse geçiş hızlanır.
-5. [ ] A'da certbot ile sertifikaları al (`deploy.sh nginx` HTTP-01 yapıyor, DNS geçtikten sonra).
-6. [ ] Kontrol: `https://api.sharedframe.com/api/health`, giriş, yükleme, Stripe test webhook'u, Hangfire paneli.
-7. [ ] B'deki eski prod stack'i durdur; dump'ı bir süre sakla, sonra `/opt/sharedframe`'i staging'e bırak ya da sil.
+1. [x] `deploy.sh`'yi ortam parametreli yap (Faz 2'deki yapı); prod hedefi `root@138.199.239.103:/opt/sharedframe` (`DEPLOY_ENV=prod|staging`, `stack` + `nginx-http` hedefleri ve `sharedframe.conf` nginx 1.18 `listen 443 ssl http2` uyumu).
+2. [x] A'ya `.env`'yi kopyala (`Generator/secrets/servers/A/sharedframe/.env` yedeğiyle), `DEPLOY_ENV=prod scripts/deploy.sh stack` ve `nginx-http` ile stack'i ayağa kaldır (DNS henüz B'de).
+3. [x] Bakım penceresi: B'de api + worker'ı durdur → `pg_dump -Fc` (`sha256` doğrulandı) → A'da `pg_restore` → A'da api + worker başlat (4 kullanıcı, 6 etkinlik, 5 medya doğrulandı).
+4. [x] Hostinger'da `@`, `www`, `api`, `admin` A kayıtlarını `138.199.239.103` yap. TTL önceden düşürülürse geçiş hızlanır.
+5. [x] A'da certbot ile sertifikaları al (`DEPLOY_ENV=prod scripts/deploy.sh nginx` ile 4 domain için `2027-03-17`'ye kadar sertifika alındı, HTTPS nginx aktif).
+6. [ ] Kontrol: `https://api.sharedframe.com/api/health`, SEO/web (`/tr`, `/en`, `/de`, `sitemap.xml`, `robots.txt`), admin (`noindex`), Hangfire paneli (`401` erişilebilir) doğrulandı; tarayıcıdan giriş, yükleme ve Stripe test webhook'u kullanıcı tarafından doğrulanacak.
+7. [x] B'deki eski prod stack'i durdur (`docker compose down`, `sites-enabled/sharedframe.conf` kaldırıldı); dump (`/root/sharedframe-migration-2026-12-18.dump`) ve volume'lar saklanıyor, `/opt/sharedframe` yerinde duruyor.
 
-Prod mail gerçek SMTP ile gidiyor (info@sharedframe.com). Prod compose'taki `mailpit` konteyneri kullanılmıyor; staging'de işe yarar.
+Prod mail gerçek SMTP ile gidiyor (info@sharedframe.com). Prod'da mailpit kapatılır:
+
+- [x] `mailpit` servisi `docker-compose.server.yml`'den çıkar, yalnız `docker-compose.staging.yml`'de kalır; api / worker'ın `depends_on: mailpit`'i de staging override'ına taşınır.
+- [x] `docker-compose.server.yml`'de `Smtp__Host` varsayılanı (`${Smtp__Host:-mailpit}`) kalkar; prod `.env`'de yoksa compose hata verir (`${Smtp__Host:?}`).
+- [x] Sunucuda eski konteyner: `docker compose -f docker-compose.server.yml up -d --remove-orphans` (Server A'da kaldırıldı, 5 konteyner sağlıklı).
 
 ## Faz 2 — SharedFrame staging (Server B)
 
@@ -78,15 +82,16 @@ Google girişi için Google Cloud'da `https://staging.sharedframe.com` yetkili k
 
 ### SharedFrame repo değişiklikleri
 
-- [ ] `docker-compose.staging.yml` override: portlar, `App__PublicBaseUrl` / `App__ApiBaseUrl`, ortam adı, worker limiti. Çağrı: `docker compose -p sharedframe-staging -f docker-compose.server.yml -f docker-compose.staging.yml`.
-- [ ] Staging override'da Mailpit portları yalnız sunucuya açılır: `127.0.0.1:8026:8025` (ekran) ve `127.0.0.1:1026:1025` (SMTP). Alt alan adı ve nginx kaydı yok.
-- [ ] `docker/nginx/sharedframe-staging.conf` (+ `.http.conf` ilk sertifika için).
-- [ ] `scripts/deploy.sh`: `DEPLOY_ENV=prod|staging` → host, dizin, compose argümanları, nginx dosyası, certbot domainleri. Varsayılan yok; ortam verilmezse durur.
-- [ ] `Jenkinsfile`: ortamı `GIT_BRANCH`'ten seçip `DEPLOY_ENV` verir.
-- [ ] Admin ve web'in staging build'i staging API adresini gömer (`apps/*/.env.staging`).
-- [ ] [deploy/sharedframe.md](deploy/sharedframe.md): iki ortam, branch akışı, yerel erişim.
-- [ ] Hostinger: `staging`, `staging-api`, `staging-admin` → `49.13.143.139`.
-- [ ] Staging DB ilk verisi: prod dump'ı ya da seed. Prod dump'ı kullanılırsa e-posta ve ödeme bilgileri maskelenir.
+- [x] `docker-compose.staging.yml` override: portlar, `App__PublicBaseUrl` / `App__ApiBaseUrl`, ortam adı, worker limiti. Çağrı: `docker compose -p sharedframe-staging -f docker-compose.server.yml -f docker-compose.staging.yml`.
+- [x] Staging override'da Mailpit portları yalnız sunucuya açılır: `127.0.0.1:8026:8025` (ekran) ve `127.0.0.1:1026:1025` (SMTP). Alt alan adı ve nginx kaydı yok.
+- [x] `docker/nginx/sharedframe-staging.conf` (+ `.http.conf` ilk sertifika için).
+- [x] `scripts/deploy.sh`: `DEPLOY_ENV=prod|staging` → host, dizin, compose argümanları, nginx dosyası, certbot domainleri. Varsayılan yok; ortam verilmezse durur.
+- [x] `Jenkinsfile`: ortamı `GIT_BRANCH`'ten seçip `DEPLOY_ENV` verir.
+- [x] Admin ve web'in staging build'i staging API adresini gömer (`apps/*/.env.staging`; admin'de `VITE_APP_ENV=test`).
+- [x] Admin sol menüsüne "Mailpit" linki: yalnız `getAppEnv() === 'test'` iken görünür, yeni sekmede `http://localhost:8025` açar (`VITE_MAILPIT_URL` ile değişir). `apps/admin/src/layout/MainLayout.tsx`'teki Hangfire linki gibi eklenir. Link, staging tüneli açıkken çalışır. Not: yerel test stack'i (`scripts/test.sh e2e`) de 8025'i kullanır; ikisi aynı anda açılmaz.
+- [x] [deploy/sharedframe.md](deploy/sharedframe.md): iki ortam, branch akışı, yerel erişim.
+- [x] Hostinger: `staging`, `staging-api`, `staging-admin` → `49.13.143.139` (SSL sertifikası ve HTTPS doğrulandı).
+- [x] Staging DB ilk verisi: prod dump'ı ya da seed (sıfır DB üzerinde seed ile kuruldu: 1 admin, 4 paket, 18 yasal metin).
 
 ## Yerel geliştirme = staging DB
 
@@ -112,7 +117,7 @@ Yerel `.env`:
 ```
 ConnectionStrings__Default=Host=localhost;Port=15432;Database=sharedframe;Username=sharedframe;Password=<staging şifresi>
 Jobs__Worker=false
-Storage__R2__Bucket=sharedframe-staging
+Storage__R2__Bucket=sharedframe-test-media
 Stripe__SecretKey=sk_test_…
 Smtp__Host=localhost
 Smtp__Port=11025
@@ -129,8 +134,8 @@ Testler çalışma DB'sini kullanmaz; `SharedFrame/scripts/test.sh` geçici DB a
 - `scripts/test.sh api`: entegrasyon testleri, bellekte (tmpfs) Postgres, port 55433; test DB'si koşu sonunda da silinir (`ApiFactory`).
 - `scripts/test.sh e2e`: tüm stack ayrı `sharedframe-test` compose projesinde; bitince volume'larıyla silinir.
 
-- [ ] `.env.example` ve `README.md`: tünel + staging bağlantısı.
-- [ ] `scripts/staging-tunnel.sh`.
+- [x] `.env.example` ve `README.md`: tünel + staging bağlantısı.
+- [x] `scripts/staging-tunnel.sh`.
 
 ## Faz D — Tek domain (egelifesciences.com) ve erişim
 
@@ -138,35 +143,109 @@ Hedef tablo: [domains.md](domains.md). Varlik360 adresleri değişmez (mobil ba�
 
 ### AlphaTerminal: grovenhouse.com → alpha.egelifesciences.com
 
-1. [ ] Hostinger (egelifesciences.com): `alpha`, `alpha-admin` → A `138.199.239.103`.
-2. [ ] Server A nginx `stockexchange`: `server_name`'lere yeni adları ekle, `certbot --nginx -d alpha.egelifesciences.com -d alpha-admin.egelifesciences.com`.
-3. [ ] Server A `/var/www/stockexchange/.env` `CORS_ORIGINS`'e yeni adresleri ekle; `docker compose up -d api`.
-4. [ ] Server A `/var/www/varlik360/.env` `ALPHA_TERMINAL_API_URL=https://alpha.egelifesciences.com`; `pm2 restart varlik360 --update-env`.
-5. [ ] Kontrol: web, admin, `/api/v1/health`, Varlik360'ın AlphaTerminal çağrıları.
-6. [ ] grovenhouse.com nginx bloklarını `alpha.egelifesciences.com`'a 301 yap. Bir süre sonra domain yenilenmez, kayıtlar silinir.
-7. [ ] Repo: `AlphaTerminal/README.md`, `documents/API_ENDPOINTS.md` adresleri; Generator'da [deploy/alphaterminal.md](deploy/alphaterminal.md), [hostinger-dns.md](hostinger-dns.md).
+DNS adımları yapıldı (2026-12-18); sunucu adımları [Faz 5](#faz-5--domainleri-kullanan-uç-noktaların-güncellenmesi-en-son)'e taşındı.
+
+1. [x] Hostinger (egelifesciences.com): `alpha`, `alpha-admin` → A `138.199.239.103` (DNS doğrulandı).
+2. [x] Server A nginx `stockexchange`: `server_name`'lere yeni adları ekle, `certbot --nginx -d alpha.egelifesciences.com -d alpha-admin.egelifesciences.com`.
+3. [x] Server A `/var/www/stockexchange/.env` `CORS_ORIGINS`'e yeni adresleri ekle; `docker compose up -d api`.
+4. [x] Server A `/var/www/varlik360/.env` `ALPHA_TERMINAL_API_URL=https://alpha.egelifesciences.com`; `pm2 restart varlik360 --update-env`.
+5. [x] Kontrol: web, admin, `/api/v1/health` doğrulandı (Varlik360 fon/hisse ekranı kullanıcı kontrolünde).
+6. [x] grovenhouse.com nginx blokları kaldırıldı (`grovenhouse.com` A kayıtları silindiği için 301 gerekmedi).
+7. [x] Repo: `AlphaTerminal/README.md`, `documents/API_ENDPOINTS.md` adresleri; Generator'da [deploy/alphaterminal.md](deploy/alphaterminal.md), [hostinger-dns.md](hostinger-dns.md).
 
 ### CeyizDefterim: sharedframe.com → egelifesciences.com
 
-1. [ ] Hostinger (egelifesciences.com): `ceyiz-api`, `ceyiz-admin` → A `49.13.143.139`.
-2. [ ] `CeyizDefterim/docker-compose.server.yml` ve nginx dosyası: yeni adlar; sertifika.
-3. [ ] `CeyizDefterim/apps/mobile/.env.prod` `API_URL=https://ceyiz-api.egelifesciences.com` (bugün yanlışlıkla Varlik360'a gidiyor).
-4. [ ] Hostinger (sharedframe.com): `ceyiz-api`, `ceyiz-admin` kayıtlarını sil.
+DNS adımları, mobil `.env.prod` ve sunucu geçişi tamamlandı (2026-12-18).
+
+1. [x] Hostinger (egelifesciences.com): `ceyiz-api`, `ceyiz-admin` → A `49.13.143.139` (DNS doğrulandı).
+2. [x] `CeyizDefterim/docker-compose.server.yml` ve nginx dosyası: yeni adlar; sertifika (`ceyiz-egelifesciences`).
+3. [x] `CeyizDefterim/apps/mobile/.env.prod` `API_URL=https://ceyiz-api.egelifesciences.com` (bugün yanlışlıkla Varlik360'a gidiyor).
+4. [x] Hostinger (sharedframe.com): `ceyiz-api`, `ceyiz-admin` kayıtlarını sil.
 
 ### Erişim bilgileri Generator'da
 
-- [ ] Deploy betikleri ve Jenkinsfile'lar sunucu adresini Generator'dan okur (`Generator/infra/hosts.env`, Jenkins aynı Mac'te); projelerdeki sabit IP'ler kalkar ([access.md](access.md) tablosu).
+- [x] Deploy betikleri ve Jenkinsfile'lar sunucu adresini Generator'dan okur (`Generator/infra/hosts.env`, Jenkins aynı Mac'te); projelerdeki sabit IP'ler kalkar ([access.md](access.md) tablosu).
 - [x] Gizli dosyalar `Generator/secrets/`'e taşındı, projelerde symlink kaldı; git'te izlenenler çıkarıldı (commit bekliyor). Bkz. [access.md](access.md).
 - [ ] Git geçmişinde kalan anahtarları yenile: Firebase servis hesabı anahtarı, App Store Connect API anahtarı (`S9XS58AJBT`), AlphaTerminal e2e hesap şifreleri.
 
 ## Faz 3 — Temizlik ve belgeler
 
-- [ ] En son, staging çalışır olduktan sonra: bu bilgisayardaki yerel SharedFrame stack'i ve DB'si silinir (`docker compose -p sharedframe down -v`, `sharedframe_db-data` volume'u). Geri alınamaz.
+- [x] En son, staging çalışır olduktan sonra: bu bilgisayardaki yerel SharedFrame stack'i ve DB'si silinir (`docker compose -p sharedframe down -v`, `sharedframe_api-logs`/`worker-logs` dahil temizlendi; kalan konteyner/volume 0). Geri alınamaz.
 
-- [ ] `servers.md`: yeni yerleşim, portlar, bellek ölçümü.
-- [ ] [deploy/sharedframe.md](deploy/sharedframe.md), [deploy/varlik360.md](deploy/varlik360.md): sunucu adları.
-- [ ] CeyizDefterim'e de aynı branch akışı gerekiyorsa SharedFrame'deki yapı örnek alınır (deploy.sh'leri aynı kalıpta).
+- [x] `servers.md`: yeni yerleşim, portlar, bellek ve disk ölçümü (A %34, B %54).
+- [x] [deploy/sharedframe.md](deploy/sharedframe.md), [deploy/varlik360.md](deploy/varlik360.md), [deploy/ceyizdefterim.md](deploy/ceyizdefterim.md): sunucu adları ve `hosts.env` referansları.
+- [-] ~~CeyizDefterim'e de aynı branch akışı~~: yapılmayacak (karar 2026-12-18). Gerekirse SharedFrame'deki yapı örnek alınır (deploy.sh'leri aynı kalıpta).
+
+## Faz 4 — Jenkins CI/CD (en son)
+
+Taşıma ve domain değişiklikleri bittikten sonra Jenkins job'ları ve deploy kodu yeni yerleşime göre güncellenir. Jenkins bu Mac'te (`http://127.0.0.1:8080`); bugün job'lar: `alphaterminal`, `sharedframe`, `varlik360`.
+
+| Job | Branch | Hedef | Yapılacak |
+| --- | --- | --- | --- |
+| `sharedframe` | `main` | A `/opt/sharedframe` | `deploy.sh` prod hedefi A; prod'da mailpit yok |
+| `sharedframe-staging` (yeni) | `staging` | B `/opt/sharedframe-staging` | Yeni job, aynı `Jenkinsfile`; ortam `GIT_BRANCH`'ten |
+| `alphaterminal` | `main` | A | Jenkinsfile'daki sabit `root@138.199.239.103` → ortak host ayarı; yeni domain |
+| `varlik360` | `main` | A | Jenkinsfile'daki sabit IP → ortak host ayarı |
+| `ceyizdefterim` (yeni) | `main` | B `/opt/ceyizdefterim` | Job kurulumu ([deploy/ceyizdefterim.md](deploy/ceyizdefterim.md)); yeni domain |
+
+- [x] Ortak host ayarı: `Generator/infra/hosts.env` (A / B adresleri); Jenkinsfile'lar ve `deploy.sh`'ler buradan okur, projelerde IP kalmaz.
+- [ ] `sharedframe-staging` ve `ceyizdefterim` Jenkins job'ları oluşturuldu (`~/.jenkins/jobs/`); tüm repolar commit/push edilip `staging` branch'i açılınca 5 job bir kez elle çalıştırılıp doğrulanır.
+
+## Faz 5 — Domainleri kullanan uç noktaların güncellenmesi (en son)
+
+DNS 2026-12-18'de hedef hâline çekildi ([domains.md](domains.md)); `grovenhouse.com` silindi ve sunucu tarafı da aynı gün güncellendi.
+
+### Yerel (yapıldı, 2026-12-18)
+
+- [x] Varlik360 yerel `.env` (`Generator/secrets/Varlik360-Backend-Admin-App/.env`): `ALPHA_TERMINAL_API_URL=https://alpha.egelifesciences.com`
+- [x] Varlik360 `tests/e2e/.env.example`: aynı adres
+- [x] CeyizDefterim mobil `apps/mobile/.env.prod`: `API_URL = https://ceyiz-api.egelifesciences.com` (yeni mobil sürümle yayına çıkar)
+
+### Sunucu (yapıldı, 2026-12-18)
+
+1. [x] **AlphaTerminal (A):** nginx `stockexchange` → `alpha.egelifesciences.com` / `alpha-admin.egelifesciences.com`; `certbot --nginx` tamam.
+2. [x] **AlphaTerminal (A) `.env`:** `CORS_ORIGINS` `alpha.egelifesciences.com` / `alpha-admin.egelifesciences.com`; `api` ve `jobs` yenilendi.
+3. [x] **Varlik360 (A) `.env`:** `ALPHA_TERMINAL_API_URL=https://alpha.egelifesciences.com`; `pm2 restart varlik360 --update-env`.
+4. [x] **CeyizDefterim (B):** repo `docker-compose.server.yml` (`Cors__Origins__0`, admin `VITE_API_BASE_URL`) → `ceyiz-*.egelifesciences.com`; nginx `ceyiz.conf` + `ceyiz-egelifesciences` sertifikası; `scripts/deploy.sh all` tamam.
+5. [x] Değişen sunucu `.env`'lerini `Generator/secrets/servers/` kopyalarına al (`A/stockexchange/.env`, `A/varlik360/.env`).
+6. [ ] Kontrol: alpha web/admin/API ve Ceyiz API/admin HTTPS kontrolleri geçti; tarayıcıdan giriş ve Varlik360 mobil fon/hisse ekranları kullanıcı tarafından doğrulanacak.
+7. [x] Belgeler: AlphaTerminal `README.md`, `documents/API_ENDPOINTS.md`, [deploy/alphaterminal.md](deploy/alphaterminal.md), [hostinger-dns.md](hostinger-dns.md), [deploy/ceyizdefterim.md](deploy/ceyizdefterim.md), [domains.md](domains.md), [servers.md](servers.md).
+
+Değişmeyenler: Varlik360 mobil ve admin (`egelifesciences.com`), AlphaTerminal → Varlik360 webhook'ları, AlphaTerminal web / admin build'i (aynı origin), SharedFrame (`sharedframe.com`).
+
+İleride Varlik360 mobil güncellenebilirse API'yi `api.egelifesciences.com`'a almak isteğe bağlı; bugün gerek yok.
+
+## Faz 6 — Dosya düzeni ve eski kalıntıların temizliği
+
+Taşımalardan sonra eski hâller her yerde duruyor. Sunucular bundan sonra harf (A / B) ile değil IP'siyle anılır: `138.199.239.103`, `49.13.143.139`.
+
+### Adlandırma
+
+- [ ] Belgelerde (`servers.md`, `domains.md`, `access.md`, `deploy/*.md`, bu plan) "Server A / B" yerine IP: `138.199.239.103` (prod), `49.13.143.139` (test).
+- [ ] `Generator/secrets/servers/A` → `servers/138.199.239.103`, `servers/B` → `servers/49.13.143.139`; belgelerdeki `scp` yolları da.
+- [ ] `Generator/infra/hosts.env`: `SERVER_A_*` / `SERVER_B_*` yerine anlamlı adlar (ör. `PROD_HOST`, `TEST_HOST`), betiklerde de.
+- [ ] AlphaTerminal'in eski adı `stockexchange` kalkar: sunucu dizini `/var/www/stockexchange`, nginx sitesi `stockexchange`, `secrets/servers/.../stockexchange` → `alphaterminal`. Jenkinsfile, `deploy.sh` ve belgeler buna göre.
+
+### Kalıntılar
+
+- [ ] `Generator/secrets/servers/B/sharedframe/` (eski prod `.env`, prod artık 138.199.239.103'te): A'daki kopya güncel olduğu doğrulanınca silinir.
+- [x] 49.13.143.139'daki eski SharedFrame prod image'ları silindi (2026-12-18; disk %54 → %44).
+- [ ] 49.13.143.139'da eski SharedFrame prod: `/opt/sharedframe`, `sharedframe_*` volume'ları, `/root/sharedframe-migration-2026-12-18.dump`. Bir hafta sorun çıkmazsa silinir.
+- [x] Deploy sonrası Docker temizliği (2026-12-18): SharedFrame ve CeyizDefterim `scripts/deploy.sh` (`docker_cleanup`), AlphaTerminal `Jenkinsfile` ve `deploy.sh`: `docker image prune -f` + `docker builder prune -f --keep-storage 4GB`. Varlik360 Docker kullanmıyor (PM2), gerek yok.
+- [x] 49.13.143.139 UFW'deki `5080/tcp`, `5173/tcp` kuralları silindi (2026-12-18).
+- [ ] Projelerdeki eski adres / sunucu anlatımları (grovenhouse.com, `ceyiz-*.sharedframe.com`, eski VPS notları): AlphaTerminal `README.md`, `documents/*`, CeyizDefterim compose yorumları.
 
 ## Açık konular
 
-Yok.
+- Prod `Stripe__WebhookSecret` yerel `.env`'deki değerle aynı (büyük olasılıkla Stripe CLI secret'ı). Prod canlı ödemeye geçmeden prod Dashboard endpoint'inin kendi `whsec_`'i yazılmalı; Faz 1/2 review'ında kontrol.
+- Panel işleri yapıldı (2026-12-18): R2 `sharedframe-test-media` staging için kullanılıyor (CORS'a staging adresleri eklendi), Stripe test modunda `sharedframe-staging` webhook'u, Google OAuth'a `https://staging.sharedframe.com`.
+- [x] sharedframe.com kök (`@`) kaydı 138.199.239.103 (2026-12-18). Panel ve zone dosyası doğru; büyük genel DNS'ler (1.1.1.1, 8.8.8.8, 9.9.9.9, OpenDNS) 138.199.239.103 veriyor, site HTTPS ile açılıyor. Hostinger'ın ns1/ns2'sinin bazı düğümleri bir süre eski değeri döndü.
+- [x] AlphaTerminal API artık yalnız `127.0.0.1:8765` (2026-12-18): sunucuda `ops/.env` `API_PORT=127.0.0.1:8765`, repo varsayılanı da (`ops/docker-compose.yml`, `.env.example`; Mongo varsayılanı `127.0.0.1:27017`). Dışarıdan kapalı, nginx üzerinden çalışıyor.
+- [x] Faz 2 review eksikleri kapatıldı (2026-12-18): Faz 1/2 SharedFrame'de `main`'e commit edildi (`fd1212c`), yerel `staging` branch'i açıldı (GitHub'a push: kullanıcı, GitHub Desktop); yerel `.env` staging DB + Mailpit tüneline bağlandı ve tünelle doğrulandı (eski Gmail ayarı yorum satırında).
+- 2026-12-18 Faz 4 review — job'lar çalıştırılmadan önce:
+  - Jenkins'te hiç kayıtlı kimlik bilgisi yok (`~/.jenkins/credentials.xml` yok). Jenkinsfile'ların beklediği `github-ssh-key`, `stockexchange-ssh-key`, `firebase-token`, `mac-login-pass` eksik: Varlik360 mobil sürüm aşaması ve `ceyizdefterim` job'u bunlarsız çalışmaz.
+  - `ceyizdefterim` job'u `git@github.com:atakanimo/CeyizDefterim.git`'i çekemez: Mac'teki varsayılan GitHub anahtarı SharedFrame'in deploy key'i; CeyizDefterim için `~/.ssh/config`'te alias (ör. `github-ceyizdefterim`) + deploy key yok.
+  - AlphaTerminal, Varlik360, CeyizDefterim'deki Jenkinsfile / deploy.sh değişiklikleri commit + push edilmedi; Jenkins GitHub'dan okuduğu için eski hâlleri çalışır. Generator 2 commit önde (push yok).
+  - SharedFrame `staging` branch'i yerelde var, GitHub'da yok (Publish branch).
+  - Son çalışan build'ler: `sharedframe` #4 (2026-12-15, taşıma öncesi), `varlik360` #1 (2026-12-16, repo erişimi hatası; erişim şimdi çalışıyor). `alphaterminal`, `ceyizdefterim`, `sharedframe-staging` hiç çalışmadı.
+- 2026-12-18 Faz 5 review: sunucu tarafı tamam (alpha / ceyiz adresleri HTTPS ve CORS ile çalışıyor; Varlik360 `.env` + PM2 yenilenmiş; Generator'daki sunucu `.env` kopyaları sunucularla aynı). Kalan: tarayıcıdan giriş ve Varlik360 mobil fon / hisse ekranları kullanıcı kontrolü; test belgelerinde (`tests/e2e/test-scenarios.md` iki projede) eski grovenhouse adresleri (Faz 6).

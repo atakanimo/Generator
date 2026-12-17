@@ -1,12 +1,12 @@
 # Sunucular
 
-Host projelerin (AlphaTerminal, Varlik360, SharedFrame, CeyizDefterim) çalıştığı sunucuların tek kaynağı. Projelerin deploy dokümanları IP, donanım ve yerleşim için buraya bağlanır; deploy adımları (komutlar, dizinler, env) projede kalır.
+Host projelerin (AlphaTerminal, Varlik360, SharedFrame, CeyizDefterim) çalıştığı sunucuların tek kaynağı. Projelerin deploy dokümanları IP, donanım ve yerleşim için buraya bağlanır; deploy adımları (komutlar, dizinler, env) projede kalır. Sabit sunucu adresleri [`Generator/infra/hosts.env`](../../infra/hosts.env) dosyasındadır.
 
-Son kontrol: 2026-12-17, SSH ile salt-okuma.
+Son kontrol: 2026-12-18, SSH ile.
 
 ## Özet
 
-| | **Server A** | **Server B** |
+| | **Server A (prod)** | **Server B (test)** |
 | --- | --- | --- |
 | IPv4 | `138.199.239.103` | `49.13.143.139` |
 | SSH | `ssh root@138.199.239.103` | `ssh root@49.13.143.139` |
@@ -15,69 +15,69 @@ Son kontrol: 2026-12-17, SSH ile salt-okuma.
 | Lokasyon | Falkenstein, `fsn1-dc8` | Falkenstein, `fsn1-dc14` |
 | CPU | 4 vCPU Intel Xeon Skylake, **x86_64** | 2 vCPU Ampere Neoverse-N1, **arm64** |
 | RAM | 7.6 GiB | 3.7 GiB |
-| Swap | yok | 2 GiB |
-| Disk | 75 GB, %51 dolu | 38 GB, %76 dolu |
+| Swap | 4 GiB (`/swapfile`, `vm.swappiness=10`) | 2 GiB (`/swapfile`) |
+| Disk | 75 GB, **%34** dolu (24G / 48G boş) | 38 GB, **%49** dolu (18G / 19G boş; 2026-12-18 eski prod image'ları silindi) |
 | Plan (tahmin, panelden doğrulanmadı) | CX32 sınıfı | CAX11 sınıfı |
 | OS / kernel | Ubuntu 22.04.5 LTS / 5.15 | Ubuntu 26.04.1 LTS / 7.0 |
 | Docker / nginx | 29.1.3 / 1.18.0 | 29.1.3 / 1.28.3 |
-| UFW | OpenSSH, Nginx Full | OpenSSH, 80, 443, Nginx Full, 5432, 5255, 7243, 9090 |
-| Let's Encrypt | egelifesciences.com, grovenhouse.com | sharedframe.com, ceyiz, neosdanismanlik.net, grovenhouse.com (eski) |
+| UFW | OpenSSH, Nginx Full | OpenSSH, 80, 443, Nginx Full |
+| Let's Encrypt | `egelifesciences.com`, `alpha.egelifesciences.com`, `sharedframe.com` | `staging.sharedframe.com`, `ceyiz-egelifesciences`, `neosdanismanlik.net` (eski: `sharedframe.com`, `grovenhouse.com`, `ceyiz`; Faz 6'da silinecek) |
 
-## Server A — 138.199.239.103
+## Server A — `138.199.239.103` (prod)
 
 | Proje | Dizin | Çalışma | Domain |
 | --- | --- | --- | --- |
-| AlphaTerminal | `/var/www/stockexchange` | Docker: `alpha-api` (:8765), `alpha-jobs`, `alpha-mongo` (mongo 7.0.14, :27017). Web ve admin `apps/*/dist`'ten nginx ile | grovenhouse.com, www, admin |
-| Varlik360 backend + admin | `/var/www/varlik360` | PM2 `varlik360` (node, :3000), admin `apps/admin/dist`. DB MongoDB Atlas'ta, sunucuda değil | egelifesciences.com, www, admin |
+| AlphaTerminal | `/var/www/stockexchange` | Docker: `alpha-api` (`:8765`), `alpha-jobs`, `alpha-mongo` (`127.0.0.1:27017`, mongo 7.0.14). Web ve admin `apps/*/dist`'ten nginx ile | `alpha.egelifesciences.com`, `alpha-admin.egelifesciences.com` |
+| Varlik360 backend + admin | `/var/www/varlik360` | PM2 `varlik360` (node, `:3000`), admin `apps/admin/dist`. DB MongoDB Atlas'ta, sunucuda değil | `egelifesciences.com`, `www`, `admin` |
+| SharedFrame (prod) | `/opt/sharedframe` | Docker compose (`-p sharedframe`): `db` (`127.0.0.1:5432`, postgres 16), `api` (`127.0.0.1:5080`), `worker`, `web` (`127.0.0.1:3001`), `admin` (`127.0.0.1:5173`). Mailpit yok (gerçek SMTP) | `sharedframe.com`, `www`, `api`, `admin` |
 
-Deploy: yerel Jenkins → `ssh root@138.199.239.103` → git pull + build (projelerin `Jenkinsfile`'ı).
+Deploy: yerel Jenkins → `Generator/infra/hosts.env` (`SERVER_A_HOST`) → AlphaTerminal / Varlik360 `git pull/reset` + build; SharedFrame `DEPLOY_ENV=prod scripts/deploy.sh`.
 
-Bellek (2026-12-17, boşta):
+Bellek (2026-12-18 canlı ölçüm; parantez içi compose limiti):
 
-| Süreç | RAM |
+| Süreç / Container | RAM |
 | --- | --- |
-| alpha-jobs | 1.08 GiB (gece job'unda torch/FinBERT ile yükselir) |
-| alpha-mongo | 1.04 GiB |
-| alpha-api | 176 MiB |
-| varlik360 (PM2) | 148 MiB |
-| Toplam kullanılan / boş | 2.5 GiB / 4.8 GiB |
+| `alpha-jobs` | 1.21 GiB |
+| `alpha-mongo` | 459 MiB |
+| `alpha-api` | 161 MiB |
+| `sharedframe-api-1` | 143 MiB (512 MiB) |
+| `sharedframe-worker-1` | 127 MiB (1.5 GiB) |
+| `varlik360` (PM2) | 107 MiB |
+| `sharedframe-db-1` | 61 MiB (512 MiB) |
+| `sharedframe-web-1` | 12 MiB (64 MiB) |
+| `sharedframe-admin-1` | 5 MiB (64 MiB) |
+| Toplam kullanılan / boş | **2.3 GiB / 4.8 GiB** (Swap 33 MiB / 4.0 GiB) |
 
-Disk: Docker image 20.4 GB, build cache 17.8 GB (tamamı silinebilir), volume 2.8 GB (hf_cache 1.75 GB, mongo 1 GB), `/var/log` 2.5 GB.
+Disk (2026-12-18, `docker builder prune` sonrası): Docker image 10.3 GB, volume 2.84 GB (`hf_cache` + `mongo` + `sharedframe`), build cache 0B; journald `SystemMaxUse=500M` sınırlı.
 
-## Server B — 49.13.143.139
+## Server B — `49.13.143.139` (test)
 
 | Proje | Dizin | Çalışma | Domain |
 | --- | --- | --- | --- |
-| SharedFrame (prod) | `/opt/sharedframe` | Docker compose: web, admin, api (:5080), worker, db (postgres 16), mailpit | sharedframe.com, www, admin, api |
-| CeyizDefterim | `/opt/ceyizdefterim` | Docker compose: api (:5090), admin (:5183), db (postgres 16, dışarı açık değil) | ceyiz-api.sharedframe.com, ceyiz-admin.sharedframe.com (sertifika adı `ceyiz`) |
-| neosdanismanlik.net | `/var/www/neos` | Statik Angular build | neosdanismanlik.net |
-| Kalıntı | `/var/www/varlik360backend` (dizin silinmiş) | PM2 `varlik360` hâlâ "online", port dinlemiyor | — |
+| SharedFrame (staging) | `/opt/sharedframe-staging` | Docker compose (`-p sharedframe-staging`): `web` (`127.0.0.1:3002`, basic auth + `noindex`), `admin` (`127.0.0.1:5174`, `noindex`), `api` (`127.0.0.1:5081`, `noindex`), `worker` (`1 GiB`, `Jobs__ExportMemoryMb=512`), `db` (`127.0.0.1:5433`, postgres 16), `mailpit` (`127.0.0.1:8026` UI / `1026` SMTP) | `staging.sharedframe.com`, `staging-api.sharedframe.com`, `staging-admin.sharedframe.com` |
+| CeyizDefterim | `/opt/ceyizdefterim` | Docker compose: `api` (`127.0.0.1:5090`), `admin` (`127.0.0.1:5183`), `db` (postgres 16, dışarı açık değil) | `ceyiz-api.egelifesciences.com`, `ceyiz-admin.egelifesciences.com` (sertifika `ceyiz-egelifesciences`) |
+| neosdanismanlik.net | `/var/www/neos` | Statik Angular build | `neosdanismanlik.net` |
 
-Deploy: yerel Jenkins → projenin `scripts/deploy.sh` → rsync + `docker compose -f docker-compose.server.yml`. Container'lar 127.0.0.1'e bağlı, dışarıya yalnız nginx açık.
+Eski `/opt/sharedframe` prod stack durduruldu (`sharedframe-migration-2026-12-18.dump` yedeği `/root/` altında saklanıyor); kalıntı PM2 `varlik360` süreci kaldırıldı.
 
-Bellek (2026-12-17, boşta; parantez içi compose limiti):
+Deploy: yerel Jenkins / betik → `Generator/infra/hosts.env` (`SERVER_B_HOST`) → `scripts/deploy.sh` → rsync + `docker compose`. Container'lar `127.0.0.1`'e bağlı, dışarıya yalnız nginx açık.
+
+Bellek (2026-12-18 canlı ölçüm; parantez içi compose limiti):
 
 | Container | RAM |
 | --- | --- |
-| sharedframe-api | 260 MiB (512 MiB) |
-| sharedframe-worker | 152 MiB (1.5 GiB) |
-| sharedframe-db | 33 MiB (512 MiB) |
-| sharedframe web / admin / mailpit | ~22 MiB toplam (64 MiB'ler) |
-| ceyizdefterim-api | 115 MiB (512 MiB) |
-| ceyizdefterim-db | 21 MiB (512 MiB) |
-| ceyizdefterim-admin | 2 MiB (64 MiB) |
-| Toplam kullanılan / boş | 1.5 GiB / 2.2 GiB |
+| `sharedframe-staging-api-1` | 124 MiB (512 MiB) |
+| `sharedframe-staging-worker-1` | 96 MiB (1 GiB) |
+| `sharedframe-staging-db-1` | 82 MiB (512 MiB) |
+| `ceyizdefterim-api-1` | 67 MiB (512 MiB) |
+| `sharedframe-staging-mailpit-1` | 25 MiB (64 MiB) |
+| `ceyizdefterim-db-1` | 13 MiB (512 MiB) |
+| `sharedframe-staging-web-1` | 10 MiB (64 MiB) |
+| `sharedframe-staging-admin-1` | 3 MiB (64 MiB) |
+| `ceyizdefterim-admin-1` | 1 MiB (64 MiB) |
+| Toplam kullanılan / boş | **1.3 GiB / 2.4 GiB** (Swap 366 MiB / 2.0 GiB) |
 
-Disk: Docker image 11.8 GB, build cache 9 GB (4.8 GB silinebilir), `/var/log` 4 GB, `/root` 2.1 GB, volume'lar 138 MB.
-
-## Planlanan yerleşim
-
-Karar 2026-12-17: Server A prod, Server B test. Adımlar: [tasima-plani.md](tasima-plani.md).
-
-| Sunucu | Rol | Projeler |
-| --- | --- | --- |
-| Server A | prod | AlphaTerminal, Varlik360 (yerinde kalır), SharedFrame prod (B'den taşınır) |
-| Server B | test | CeyizDefterim, SharedFrame staging (yeni), neosdanismanlik.net |
+Disk (2026-12-18, `docker builder prune` sonrası): Docker image 8.76 GB (4.8 GB kullanılmayan eski prod imajları), volume 190.3 MB (70.4 MB eski prod log/boş volume), build cache 0B; journald `SystemMaxUse=500M` sınırlı.
 
 ## Sunucuya gitmeyenler
 
@@ -92,10 +92,5 @@ DNS: tüm domainler Hostinger hPanel'de; A kayıtları yukarıdaki IP'lere.
 
 ## Açık konular
 
-- Server A'da MongoDB `0.0.0.0:27017` ile internete açık. Docker port yayını UFW'yi atlar.
-- Server B UFW'de 5432, 5255, 7243, 9090 açık; hiçbiri dinlenmiyor ya da yalnız 127.0.0.1'de.
-- Server B'de kalıntı PM2 `varlik360` süreci.
-- Server A'da swap yok (AlphaTerminal `FULL_ANALYZE.MD` 4 GB öneriyor).
-- Server B disk %76; build cache ve `/var/log` temizlenmeli.
-- Server A x86_64, Server B arm64. Image'lar sunucuda build edildiği için sorun yok; veri taşırken volume kopyalanmaz, dump alınır.
-- Tüm prod tek makinede (Server A); Hetzner otomatik yedekleme kapalı (şimdilik gerek görülmedi, 2026-12-18).
+- Hetzner otomatik yedekleme kapalı; şimdilik gerek görülmedi (karar 2026-12-18).
+- Yapıldı (2026-12-18): `alpha-api` yalnız `127.0.0.1:8765`; Server B UFW'den `5080/tcp`, `5173/tcp` silindi; deploy'lardan sonra Docker temizliği.

@@ -2,7 +2,7 @@
 
 ## Hızlı erişim (VPS)
 
-Sunucu: **Server A**. IP, donanım ve sunucudaki diğer projeler: [Generator/docs/infra/servers.md](../servers.md). Bu belge yalnız Varlik360'ın deploy adımlarını tutar.
+Sunucu: **Server A** (`SERVER_A_HOST`, [`Generator/infra/hosts.env`](../../../infra/hosts.env)). IP, donanım ve sunucudaki diğer projeler: [Generator/docs/infra/servers.md](../servers.md). Bu belge yalnız Varlik360'ın deploy adımlarını tutar; Jenkins [`Varlik360-Backend-Admin-App/Jenkinsfile`](../../../../Varlik360-Backend-Admin-App/Jenkinsfile) sunucu adresini `hosts.env`'den okur.
 
 
 |                  |                            |

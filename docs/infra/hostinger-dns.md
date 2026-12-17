@@ -1,13 +1,12 @@
-# Hostinger — Domain’i Hetzner VPS’e bağlama (grovenhouse.com)
+# Hostinger — Domain’i Hetzner VPS’e bağlama (egelifesciences.com / AlphaTerminal)
 
 Domain **Hostinger hesabında** kayıtlı. DNS kayıtları Hostinger **hPanel** üzerinden düzenlenir; site **Hetzner VPS**’te çalışır.
 
 | URL | Rol |
 |-----|-----|
-| https://grovenhouse.com | Web (kullanıcı arayüzü) |
-| https://www.grovenhouse.com | Web (aynı VPS) |
-| https://admin.grovenhouse.com | Admin panel |
-| `https://grovenhouse.com/api/v1/...` | API (nginx → Docker, ayrı subdomain gerekmez) |
+| https://alpha.egelifesciences.com | Web (kullanıcı arayüzü) |
+| https://alpha-admin.egelifesciences.com | Admin panel |
+| `https://alpha.egelifesciences.com/api/v1/...` | API (nginx → Docker, ayrı subdomain gerekmez) |
 
 Sunucu: **Server A** (`138.199.239.103`). IP, SSH, donanım ve sunucudaki diğer projeler: [`Generator/docs/infra/servers.md`](servers.md). IP orada değişirse aşağıdaki A kayıtları da değişir.
 
@@ -17,9 +16,8 @@ Sunucu kurulumu: [deploy/alphaterminal.md](deploy/alphaterminal.md).
 
 | Type | Name | Points to |
 |------|------|-----------|
-| A | `@` | `138.199.239.103` |
-| A | `www` | `138.199.239.103` |
-| A | `admin` | `138.199.239.103` |
+| A | `alpha` | `138.199.239.103` |
+| A | `alpha-admin` | `138.199.239.103` |
 
 ---
 
@@ -47,7 +45,7 @@ Bu değeri not et → **`VPS_IP`** (prod: **`138.199.239.103`**). Aşağıdaki t
 
 > Alpha Terminal **Hostinger web hosting** kullanmıyor; yalnızca domain DNS’i Hostinger’da. Yol aşağıdaki gibidir.
 
-1. Listede **grovenhouse.com** satırında **Manage** (Yönet)
+1. Listede **egelifesciences.com** satırında **Manage** (Yönet)
 2. Sol menü veya üst sekme: **DNS / Nameservers**
 3. Alt bölüm: **DNS records** (veya **Manage DNS records**)
 
@@ -100,12 +98,11 @@ Aynı **Name** için birden fazla **A** kaydı kalmasın; çakışan eski **A** 
 Her kayıttan sonra **Add Record** tıkla. Tabloda üç satır görünmeli:
 
 ```text
-A    @      →  138.199.239.103    (grovenhouse.com)
-A    www    →  138.199.239.103    (www.grovenhouse.com)
-A    admin  →  138.199.239.103    (admin.grovenhouse.com)
+A    alpha        →  138.199.239.103    (alpha.egelifesciences.com)
+A    alpha-admin  →  138.199.239.103    (alpha-admin.egelifesciences.com)
 ```
 
-**Name alanı notu:** `admin` yaz; tam domain yazma (`admin.grovenhouse.com` değil). `@` kök domain içindir.
+**Name alanı notu:** `alpha` ve `alpha-admin` yaz; tam domain yazma (`alpha.egelifesciences.com` değil).
 
 **Kayıt sonrası:** Değişiklikleri kaydettiğinden emin ol; sayfayı yenileyip tabloyu kontrol et.
 
@@ -118,14 +115,13 @@ TTL 300 ise ~5–15 dk, 14400 ise birkaç saate kadar sürebilir.
 **Terminal (Mac veya VPS):**
 
 ```bash
-dig grovenhouse.com +short
-dig www.grovenhouse.com +short
-dig admin.grovenhouse.com +short
+dig alpha.egelifesciences.com +short
+dig alpha-admin.egelifesciences.com +short
 ```
 
-Üç komut da **`138.199.239.103`** döndürmeli.
+İki komut da **`138.199.239.103`** döndürmeli.
 
-**Tarayıcı:** https://dnschecker.org → `grovenhouse.com` → Type **A** → dünya genelinde VPS IP görünüyor mu.
+**Tarayıcı:** https://dnschecker.org → `alpha.egelifesciences.com` → Type **A** → dünya genelinde VPS IP görünüyor mu.
 
 `dig` hâlâ eski IP ise bekle veya Hostinger’da yanlış/çift A kaydı kalmadığını kontrol et.
 
@@ -136,14 +132,13 @@ dig admin.grovenhouse.com +short
 DNS doğrulandıktan sonra sıra:
 
 1. [deploy/alphaterminal.md](deploy/alphaterminal.md) — `ops/.env`, repo kökü `.env`, `docker compose up -d --build`
-2. Frontend build (`VITE_API_BASE_URL=https://grovenhouse.com`)
+2. Frontend build (`VITE_API_BASE_URL` boş / aynı origin `/api/v1`)
 3. nginx + **certbot** (domainler artık VPS’e geliyor olmalı)
 
 ```bash
 certbot --nginx \
-  -d grovenhouse.com \
-  -d www.grovenhouse.com \
-  -d admin.grovenhouse.com
+  -d alpha.egelifesciences.com \
+  -d alpha-admin.egelifesciences.com
 ```
 
 Certbot hata verirse: önce `dig` ile IP, VPS’te `ufw allow 'Nginx Full'`, nginx’in 80 portu dinlediğini doğrula.
@@ -153,14 +148,14 @@ Certbot hata verirse: önce `dig` ile IP, VPS’te `ufw allow 'Nginx Full'`, ngi
 ## Akış özeti
 
 ```text
-Kullanıcı → grovenhouse.com (Hostinger DNS A → VPS_IP)
+Kullanıcı → alpha.egelifesciences.com (Hostinger DNS A → VPS_IP)
          → Hetzner nginx :443
          → /var/www/stockexchange/apps/web/dist
 
-Kullanıcı → admin.grovenhouse.com (A admin → VPS_IP)
+Kullanıcı → alpha-admin.egelifesciences.com (A alpha-admin → VPS_IP)
          → nginx → apps/admin/dist
 
-Frontend  → https://grovenhouse.com/api/v1/... (nginx proxy → 127.0.0.1:8765)
+Frontend  → https://alpha.egelifesciences.com/api/v1/... (nginx proxy → 127.0.0.1:8765)
 ```
 
 ---
@@ -179,15 +174,13 @@ Frontend  → https://grovenhouse.com/api/v1/... (nginx proxy → 127.0.0.1:8765
 
 ## Kontrol listesi
 
-- [ ] `VPS_IP` yazıldı
-- [ ] hPanel → Domains → grovenhouse.com → Manage → DNS records
-- [ ] Eski `@` / `www` parking kayıtları temizlendi
-- [ ] A `@` → `VPS_IP`
-- [ ] A `www` → `VPS_IP`
-- [ ] A `admin` → `VPS_IP`
-- [ ] `dig` üç host = `VPS_IP`
-- [ ] [deploy/alphaterminal.md](deploy/alphaterminal.md) nginx + certbot tamam
-- [ ] https://grovenhouse.com ve https://admin.grovenhouse.com açılıyor
+- [x] `VPS_IP` yazıldı
+- [x] hPanel → Domains → egelifesciences.com → Manage → DNS records
+- [x] A `alpha` → `VPS_IP`
+- [x] A `alpha-admin` → `VPS_IP`
+- [x] `dig` iki host = `VPS_IP`
+- [x] [deploy/alphaterminal.md](deploy/alphaterminal.md) nginx + certbot tamam
+- [x] https://alpha.egelifesciences.com ve https://alpha-admin.egelifesciences.com açılıyor
 
 ---
 
