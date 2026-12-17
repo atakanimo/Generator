@@ -1,10 +1,10 @@
 # SharedFrame — deploy
 
-Sunucular: **Prod** Server A (`138.199.239.103`, `/opt/sharedframe`) ve **Staging** Server B (`49.13.143.139`, `/opt/sharedframe-staging`). IP, donanım ve sunucudaki diğer projeler: [Generator/docs/infra/servers.md](../servers.md). 80 ve 443 host nginx'te; konteynerler yalnız `127.0.0.1` üzerinde dinler.
+Sunucular: **Prod** `138.199.239.103` (`/opt/sharedframe`) ve **Staging** `49.13.143.139` (`/opt/sharedframe-staging`). IP, donanım ve sunucudaki diğer projeler: [Generator/docs/infra/servers.md](../servers.md). 80 ve 443 host nginx'te; konteynerler yalnız `127.0.0.1` üzerinde dinler.
 
 ## Ortamlar ve adresler
 
-| Ne | Prod (Server A — `main`) | Staging (Server B — `staging`) |
+| Ne | Prod (138.199.239.103 — `main`) | Staging (49.13.143.139 — `staging`) |
 | --- | --- | --- |
 | Dizin | `/opt/sharedframe` | `/opt/sharedframe-staging` |
 | Compose projesi | `sharedframe` | `sharedframe-staging` |
@@ -24,7 +24,7 @@ Swagger her iki ortamda da açık (`Swagger__Enabled=true`). İlk admin `src/Sha
 
 Google ile giriş için Google Cloud'da yetkili JavaScript kaynakları: `https://sharedframe.com`, `https://www.sharedframe.com` ve `https://staging.sharedframe.com`.
 
-Staging web basic auth bilgisi yerel `Generator/secrets/servers/B/sharedframe-staging/basic-auth.txt` dosyasında, sunucudaki şifre hash'i `/etc/nginx/sharedframe-staging.htpasswd` dosyasındadır.
+Staging web basic auth bilgisi yerel `Generator/secrets/servers/49.13.143.139/sharedframe-staging/basic-auth.txt` dosyasında, sunucudaki şifre hash'i `/etc/nginx/sharedframe-staging.htpasswd` dosyasındadır.
 
 ## Stripe webhook
 
@@ -53,15 +53,15 @@ Yerelde: `stripe listen --forward-to localhost:5080/api/payments/stripe/webhook`
 
 | Ad | İçerik | Hedef |
 | --- | --- | --- |
-| `@`, `www`, `api`, `admin` | `138.199.239.103` | Server A (Prod) |
-| `staging`, `staging-api`, `staging-admin` | `49.13.143.139` | Server B (Staging) |
+| `@`, `www`, `api`, `admin` | `138.199.239.103` | 138.199.239.103 (Prod) |
+| `staging`, `staging-api`, `staging-admin` | `49.13.143.139` | 49.13.143.139 (Staging) |
 
 ## Branch akışı ve Jenkins
 
 - Geliştirme `staging` branch'inde yapılır; doğrulanan değişiklikler `main`'e merge edilir (`main`'e doğrudan commit yok).
 - Yerel Jenkins (`http://127.0.0.1:8080`):
-  - `sharedframe` (`main` → `DEPLOY_ENV=prod` → Server A `/opt/sharedframe`)
-  - `sharedframe-staging` (`staging` → `DEPLOY_ENV=staging` → Server B `/opt/sharedframe-staging`)
+  - `sharedframe` (`main` → `DEPLOY_ENV=prod` → 138.199.239.103 `/opt/sharedframe`)
+  - `sharedframe-staging` (`staging` → `DEPLOY_ENV=staging` → 49.13.143.139 `/opt/sharedframe-staging`)
 - [Jenkinsfile](../../../../SharedFrame/Jenkinsfile) ortamı `GIT_BRANCH` üzerinden seçer ve [scripts/deploy.sh](../../../../SharedFrame/scripts/deploy.sh) betiğini çalıştırır.
 
 Elle deploy:
@@ -75,7 +75,7 @@ Hedefler: `sync`, `api`, `admin`, `web`, `stack`, `nginx-http`, `nginx`, `all`.
 
 ## Yerel geliştirme (Staging DB + Mailpit tüneli)
 
-Yerel Postgres yoktur. Geliştirme için Server B staging DB ve Mailpit'e tünel açılır:
+Yerel Postgres yoktur. Geliştirme için 49.13.143.139 staging DB ve Mailpit'e tünel açılır:
 
 ```bash
 scripts/staging-tunnel.sh
@@ -106,22 +106,22 @@ Ortak log katmanı (Generator `docs/backend/logging.md`): istek ve uygulama logu
 
 Yerelde dosya `Generator/secrets/SharedFrame/.env`; projedeki `SharedFrame/.env` ona bağlantı, ikisi aynı dosya.
 
-Prod (Server A):
+Prod (138.199.239.103):
 
 ```bash
 ssh root@138.199.239.103
 nano /opt/sharedframe/.env    # kaydet: Ctrl+O, Enter · çık: Ctrl+X
 cd /opt/sharedframe && docker compose -p sharedframe -f docker-compose.server.yml up -d api worker
 exit
-scp root@138.199.239.103:/opt/sharedframe/.env ~/Documents/Project/Atakan/Generator/secrets/servers/A/sharedframe/.env
+scp root@138.199.239.103:/opt/sharedframe/.env ~/Documents/Project/Atakan/Generator/secrets/servers/138.199.239.103/sharedframe/.env
 ```
 
-Staging (Server B):
+Staging (49.13.143.139):
 
 ```bash
 ssh root@49.13.143.139
 nano /opt/sharedframe-staging/.env    # kaydet: Ctrl+O, Enter · çık: Ctrl+X
 cd /opt/sharedframe-staging && docker compose -p sharedframe-staging -f docker-compose.server.yml -f docker-compose.staging.yml up -d api worker
 exit
-scp root@49.13.143.139:/opt/sharedframe-staging/.env ~/Documents/Project/Atakan/Generator/secrets/servers/B/sharedframe-staging/.env
+scp root@49.13.143.139:/opt/sharedframe-staging/.env ~/Documents/Project/Atakan/Generator/secrets/servers/49.13.143.139/sharedframe-staging/.env
 ```

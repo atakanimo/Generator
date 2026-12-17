@@ -4,7 +4,7 @@ Sunuculara, panellere ve servislere nereden erişildiği. Gizli değerler (şifr
 
 ## Sunucular
 
-| | Server A | Server B |
+| | 138.199.239.103 | 49.13.143.139 |
 | --- | --- | --- |
 | SSH | `ssh root@138.199.239.103` | `ssh root@49.13.143.139` |
 | Anahtar | Bu Mac'teki varsayılan SSH anahtarı (`~/.ssh`) | aynı |
@@ -67,10 +67,10 @@ Projelerdeki dosyaların yerinde bu klasöre işaret eden symlink durur; projele
 | `apple/AuthKey_S9XS58AJBT.p8` | `*/apps/mobile/ios/fastlane/AuthKey_S9XS58AJBT.p8` (Varlik360, CeyizDefterim) | App Store Connect API anahtarı. Fastfile varsayılan olarak buradan okur (`ASC_KEY_PATH` ile değişir); Jenkins aynı Mac'te olduğu için mobil build'ler de buradan alır |
 | `apple/AuthKey_A64SSCF9PK.p8` | — | Sign in with Apple anahtarı (Varlik360, 2026-01-27). Hesap silinince Apple token iptali için (`src/core/auth/apple-token.ts`, App Store kuralı): Varlik360 sunucu ve yerel `.env`'inde `APPLE_TEAM_ID=28FM5GV985`, `APPLE_KEY_ID=A64SSCF9PK`, `APPLE_PRIVATE_KEY` (tek satır, `\n`'li), 2026-12-18 |
 | `apple/SubscriptionKey_H2TDL6Y769.p8` | — | App Store In-App Purchase anahtarı (Varlik360, 2026-01-27). Kodda kullanılmıyor; RevenueCat paneline yüklenir (abonelik doğrulama) |
-| `servers/A/stockexchange/.env` | — (sunucuda `/var/www/stockexchange/.env`) | AlphaTerminal prod |
-| `servers/A/varlik360/.env`, `serviceAccountKey.json`, `apps/admin/.env` | — (sunucuda `/var/www/varlik360/`) | Varlik360 prod |
-| `servers/B/sharedframe/.env` | — (sunucuda `/opt/sharedframe/.env`) | SharedFrame prod |
-| `servers/B/ceyizdefterim/.env` | — (sunucuda `/opt/ceyizdefterim/.env`) | CeyizDefterim |
+| `servers/138.199.239.103/alphaterminal/.env` | — (sunucuda `/var/www/alphaterminal/.env`) | AlphaTerminal prod |
+| `servers/138.199.239.103/varlik360/.env`, `serviceAccountKey.json`, `apps/admin/.env` | — (sunucuda `/var/www/varlik360/`) | Varlik360 prod |
+| `servers/49.13.143.139/sharedframe/.env` | — (sunucuda `/opt/sharedframe/.env`) | SharedFrame prod |
+| `servers/49.13.143.139/ceyizdefterim/.env` | — (sunucuda `/opt/ceyizdefterim/.env`) | CeyizDefterim |
 
 `servers/` sunucudaki dosyaların kopyasıdır (2026-12-18). Sunucu çalışmak için kendi dosyasını kullanır; sunucuda değer değişirse buraya da kopyalanır. Taşımada (Faz 1) yeni sunucuya buradan konur.
 

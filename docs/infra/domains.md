@@ -14,7 +14,7 @@ Tüm DNS kayıtları ve sunucu tarafı (nginx, SSL sertifikaları, CORS, ortam d
 | --- | --- | --- |
 | Varlik360 mobil (`apps/mobile/.env.prod` `API_URL`) | `https://egelifesciences.com` | **Hayır** (yayında, şu an güncellenemiyor). Gizlilik linki de `egelifesciences.com/privacy` |
 | AlphaTerminal → Varlik360 webhook'ları (`SYMBOLS_`, `FUND_PRICES_`, `NOTIFICATIONS_WEBHOOK_URL`) | `https://egelifesciences.com/api/webhooks/...` | Değişmez, Varlik360 yerinde kalıyor |
-| Varlik360 → AlphaTerminal (`ALPHA_TERMINAL_API_URL`, sunucu `.env`) | `https://alpha.egelifesciences.com` | Güncellendi (Server A `.env` + PM2 restart) |
+| Varlik360 → AlphaTerminal (`ALPHA_TERMINAL_API_URL`, sunucu `.env`) | `https://alpha.egelifesciences.com` | Güncellendi (138.199.239.103 `.env` + PM2 restart) |
 | Varlik360 admin build (`VITE_API_BASE_URL`) | `egelifesciences.com` | Değişmez |
 | AlphaTerminal `CORS_ORIGINS` (sunucu `.env`) | `alpha.egelifesciences.com`, `alpha-admin.egelifesciences.com` | Güncellendi |
 | CeyizDefterim mobil (`apps/mobile/.env.prod` `API_URL`) | `https://ceyiz-api.egelifesciences.com` | Güncellendi (yeni mobil sürümle çıkar) |

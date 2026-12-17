@@ -1,6 +1,6 @@
 # AlphaTerminal — deploy
 
-Sunucu: Server A ([servers.md](../servers.md)). Domain: [domains.md](../domains.md). Güncelleme betiği projede: [`AlphaTerminal/deploy.sh`](../../../../AlphaTerminal/deploy.sh), Jenkins: [`AlphaTerminal/Jenkinsfile`](../../../../AlphaTerminal/Jenkinsfile).
+Sunucu: 138.199.239.103 ([servers.md](../servers.md)). Domain: [domains.md](../domains.md). Güncelleme betiği projede: [`AlphaTerminal/deploy.sh`](../../../../AlphaTerminal/deploy.sh), Jenkins: [`AlphaTerminal/Jenkinsfile`](../../../../AlphaTerminal/Jenkinsfile).
 
 ## Deploy ve operasyon notları
 
@@ -145,9 +145,9 @@ sudo apt install -y docker.io docker-compose-v2 nginx certbot \
                     python3-certbot-nginx nodejs npm git rsync
 
 # 2. Repo
-sudo mkdir -p /opt/stockexchange && sudo chown $USER /opt/stockexchange
-git clone <repo-url> /opt/stockexchange
-cd /opt/stockexchange
+sudo mkdir -p /var/www/alphaterminal && sudo chown $USER /var/www/alphaterminal
+git clone <repo-url> /var/www/alphaterminal
+cd /var/www/alphaterminal
 
 # 3. Env
 cp .env.example .env
@@ -170,22 +170,22 @@ sudo mkdir -p /var/www/web /var/www/admin
 (cd apps/admin && npm install && npm run build && sudo cp -r dist/* /var/www/admin/)
 
 # 8. Nginx config + reload
-sudo cp ops/nginx.conf /etc/nginx/sites-available/stockexchange
-sudo ln -s /etc/nginx/sites-available/stockexchange /etc/nginx/sites-enabled/
+sudo cp ops/nginx.conf /etc/nginx/sites-available/alphaterminal
+sudo ln -s /etc/nginx/sites-available/alphaterminal /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 
 # 9. TLS (Let's Encrypt — otomatik yenileme certbot.timer ile)
-sudo certbot --nginx -d stockexchange.example.com -d admin.stockexchange.example.com
+sudo certbot --nginx -d alpha.egelifesciences.com -d alpha-admin.egelifesciences.com
 ```
 
 **Swap ayrı bir adım** — bkz. §10.2; ilk kurulumda dahil edilebilir.
 
 10.5 Update Workflow — `deploy.sh`
 
-Proje kökünde [`deploy.sh`](../../../../AlphaTerminal/deploy.sh) (VPS path: `/var/www/stockexchange`). Nginx doğrudan `apps/web/dist` ve `apps/admin/dist` sunar — rsync yok.
+Proje kökünde [`deploy.sh`](../../../../AlphaTerminal/deploy.sh) (VPS path: `/var/www/alphaterminal`). Nginx doğrudan `apps/web/dist` ve `apps/admin/dist` sunar — rsync yok.
 
 ```bash
-cd /var/www/stockexchange
+cd /var/www/alphaterminal
 chmod +x deploy.sh   # bir kez
 ./deploy.sh
 # ./deploy.sh --frontend-only
@@ -314,15 +314,15 @@ Sunucuda (api ve jobs `env_file: ../.env` ile okur, yeniden build gerekmez):
 
 ```bash
 ssh root@138.199.239.103
-nano /var/www/stockexchange/.env    # kaydet: Ctrl+O, Enter · çık: Ctrl+X
-cd /var/www/stockexchange/ops && docker compose up -d api jobs
+nano /var/www/alphaterminal/.env    # kaydet: Ctrl+O, Enter · çık: Ctrl+X
+cd /var/www/alphaterminal/ops && docker compose up -d api jobs
 exit
 ```
 
-Tek değeri okumak: `ssh root@138.199.239.103 'grep ^ANAHTAR= /var/www/stockexchange/.env'`
+Tek değeri okumak: `ssh root@138.199.239.103 'grep ^ANAHTAR= /var/www/alphaterminal/.env'`
 
 Değiştirdikten sonra Generator'daki kopyayı güncelle:
 
 ```bash
-scp root@138.199.239.103:/var/www/stockexchange/.env ~/Documents/Project/Atakan/Generator/secrets/servers/A/stockexchange/.env
+scp root@138.199.239.103:/var/www/alphaterminal/.env ~/Documents/Project/Atakan/Generator/secrets/servers/138.199.239.103/alphaterminal/.env
 ```

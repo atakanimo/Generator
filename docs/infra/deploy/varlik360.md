@@ -2,7 +2,7 @@
 
 ## Hızlı erişim (VPS)
 
-Sunucu: **Server A** (`SERVER_A_HOST`, [`Generator/infra/hosts.env`](../../../infra/hosts.env)). IP, donanım ve sunucudaki diğer projeler: [Generator/docs/infra/servers.md](../servers.md). Bu belge yalnız Varlik360'ın deploy adımlarını tutar; Jenkins [`Varlik360-Backend-Admin-App/Jenkinsfile`](../../../../Varlik360-Backend-Admin-App/Jenkinsfile) sunucu adresini `hosts.env`'den okur.
+Sunucu: **138.199.239.103** (`SERVER_A_HOST`, [`Generator/infra/hosts.env`](../../../infra/hosts.env)). IP, donanım ve sunucudaki diğer projeler: [Generator/docs/infra/servers.md](../servers.md). Bu belge yalnız Varlik360'ın deploy adımlarını tutar; Jenkins [`Varlik360-Backend-Admin-App/Jenkinsfile`](../../../../Varlik360-Backend-Admin-App/Jenkinsfile) sunucu adresini `hosts.env`'den okur.
 
 
 |                  |                            |
@@ -18,7 +18,7 @@ ssh root@138.199.239.103
 cd /var/www/varlik360
 ```
 
-> Varlik360 eskiden Server B'deydi (`/var/www/varlik360backend`); oradan kaldırıldı. Server B şu an başka projeleri çalıştırıyor, bkz. [servers.md](../servers.md).
+> Varlik360 eskiden 49.13.143.139'daydı (`/var/www/varlik360backend`); oradan kaldırıldı. 49.13.143.139 şu an başka projeleri çalıştırıyor, bkz. [servers.md](../servers.md).
 
 **Git pull (VPS — deploy öncesi her seferinde):**
 
@@ -50,7 +50,7 @@ export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh"
 **Durum (canlı):** API — [https://egelifesciences.com/docs/](https://egelifesciences.com/docs/) (Swagger). Admin — [https://admin.egelifesciences.com](https://admin.egelifesciences.com).
 
 **GitHub:** `https://github.com/atakanimo/trading-bot-bot-backend` (GitHub’da `Varlik360-Beckend-Admin` olarak da görünebilir; remote aynı repo)  
-**VPS IP:** Server A, [servers.md](../servers.md) (`@` / `www` / `admin` DNS)  
+**VPS IP:** 138.199.239.103, [servers.md](../servers.md) (`@` / `www` / `admin` DNS)  
 **Mobil:** `apps/mobile` bu repoda. VPS'e gitmez; sürüm yerel Jenkins job'unda (`Varlik360 PROD/API/APP-Admin`) `DEPLOY_MOBILE` işaretlenince çıkar (Firebase App Distribution + TestFlight).
 
 **Loglar (runtime JSONL):** `{LOG_DIR}/app/YYYY-MM-DD.jsonl` ve `{LOG_DIR}/jobs/YYYY-MM-DD.jsonl` (`LOG_DIR` varsayılan `logs`). İşlem kaydı Mongo’da `audit_logs` koleksiyonunda. Admin’de “Sistem Logları” ve “Metrikler” sayfalarından okunur.
@@ -484,5 +484,5 @@ Tek değeri okumak: `ssh root@138.199.239.103 'grep ^ANAHTAR= /var/www/varlik360
 Değiştirdikten sonra Generator'daki kopyayı güncelle:
 
 ```bash
-scp root@138.199.239.103:/var/www/varlik360/.env ~/Documents/Project/Atakan/Generator/secrets/servers/A/varlik360/.env
+scp root@138.199.239.103:/var/www/varlik360/.env ~/Documents/Project/Atakan/Generator/secrets/servers/138.199.239.103/varlik360/.env
 ```

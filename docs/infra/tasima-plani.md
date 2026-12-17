@@ -1,15 +1,15 @@
-# Taşıma planı — prod Server A, test Server B
+# Taşıma planı — prod 138.199.239.103, test 49.13.143.139
 
 Karar 2026-12-17. Sunucu bilgileri: [servers.md](servers.md). Bu belge yapılacakları sırasıyla tutar; uygulandıkça adımlar işaretlenir, bitince kalıcı bilgi `servers.md` ve projenin deploy dokümanına geçer.
 
 | Sunucu | Rol | Sonuç |
 | --- | --- | --- |
-| Server A | prod | AlphaTerminal, Varlik360 (yerinde), SharedFrame prod (B'den gelir) |
-| Server B | test | CeyizDefterim, SharedFrame staging (yeni), neosdanismanlik.net |
+| 138.199.239.103 | prod | AlphaTerminal, Varlik360 (yerinde), SharedFrame prod (B'den gelir) |
+| 49.13.143.139 | test | CeyizDefterim, SharedFrame staging (yeni), neosdanismanlik.net |
 
 ## Faz 0 — Sunucu hazırlığı
 
-### Server A
+### 138.199.239.103
 
 - [x] `alpha-mongo` portunu `127.0.0.1:27017`'ye bağla (`ops/.env` içinde `MONGO_PORT=127.0.0.1:27017`, `docker compose up -d mongo` ile doğrulandı). Uzaktan erişim gerekiyorsa SSH tüneli.
 - [x] 4 GB swap ekle (`/swapfile`, `vm.swappiness=10`).
@@ -17,7 +17,7 @@ Karar 2026-12-17. Sunucu bilgileri: [servers.md](servers.md). Bu belge yapılaca
 - [-] ~~Hetzner otomatik yedekleme~~: şimdilik gerek yok (karar 2026-12-18), açılmadı.
 - [x] AlphaTerminal gece job'unun saatini not et; SharedFrame prod deploy'ları o saate denk gelmesin (`.env`'de cron override yok; Pzt–Cum JP `22:00` UTC / **01:00 TSİ**, TR+UK `03:00` UTC / **06:00 TSİ**, US `10:00` UTC / **13:00 TSİ**).
 
-### Server B
+### 49.13.143.139
 
 - [x] Kalıntı PM2 `varlik360` sürecini sil (`pm2 delete varlik360 && pm2 save --force`).
 - [x] UFW'den 5432, 5255, 7243, 9090 kurallarını sil (IPv4 + IPv6 kaldırıldı; `OpenSSH`, `80`, `443`, `Nginx Full` ve mevcut `5080`/`5173` korundu).
@@ -28,7 +28,7 @@ Karar 2026-12-17. Sunucu bilgileri: [servers.md](servers.md). Bu belge yapılaca
 Mimari farkı: A x86_64, B arm64. Image'lar sunucuda build edildiği için kod tarafı sorun değil. Postgres volume'u **kopyalanmaz**, `pg_dump` / `pg_restore` ile taşınır. Medya Cloudflare R2'de, sunucuda değil; taşınmaz.
 
 1. [x] `deploy.sh`'yi ortam parametreli yap (Faz 2'deki yapı); prod hedefi `root@138.199.239.103:/opt/sharedframe` (`DEPLOY_ENV=prod|staging`, `stack` + `nginx-http` hedefleri ve `sharedframe.conf` nginx 1.18 `listen 443 ssl http2` uyumu).
-2. [x] A'ya `.env`'yi kopyala (`Generator/secrets/servers/A/sharedframe/.env` yedeğiyle), `DEPLOY_ENV=prod scripts/deploy.sh stack` ve `nginx-http` ile stack'i ayağa kaldır (DNS henüz B'de).
+2. [x] A'ya `.env`'yi kopyala (`Generator/secrets/servers/138.199.239.103/sharedframe/.env` yedeğiyle), `DEPLOY_ENV=prod scripts/deploy.sh stack` ve `nginx-http` ile stack'i ayağa kaldır (DNS henüz B'de).
 3. [x] Bakım penceresi: B'de api + worker'ı durdur → `pg_dump -Fc` (`sha256` doğrulandı) → A'da `pg_restore` → A'da api + worker başlat (4 kullanıcı, 6 etkinlik, 5 medya doğrulandı).
 4. [x] Hostinger'da `@`, `www`, `api`, `admin` A kayıtlarını `138.199.239.103` yap. TTL önceden düşürülürse geçiş hızlanır.
 5. [x] A'da certbot ile sertifikaları al (`DEPLOY_ENV=prod scripts/deploy.sh nginx` ile 4 domain için `2027-03-17`'ye kadar sertifika alındı, HTTPS nginx aktif).
@@ -39,18 +39,18 @@ Prod mail gerçek SMTP ile gidiyor (info@sharedframe.com). Prod'da mailpit kapat
 
 - [x] `mailpit` servisi `docker-compose.server.yml`'den çıkar, yalnız `docker-compose.staging.yml`'de kalır; api / worker'ın `depends_on: mailpit`'i de staging override'ına taşınır.
 - [x] `docker-compose.server.yml`'de `Smtp__Host` varsayılanı (`${Smtp__Host:-mailpit}`) kalkar; prod `.env`'de yoksa compose hata verir (`${Smtp__Host:?}`).
-- [x] Sunucuda eski konteyner: `docker compose -f docker-compose.server.yml up -d --remove-orphans` (Server A'da kaldırıldı, 5 konteyner sağlıklı).
+- [x] Sunucuda eski konteyner: `docker compose -f docker-compose.server.yml up -d --remove-orphans` (138.199.239.103'te kaldırıldı, 5 konteyner sağlıklı).
 
-## Faz 2 — SharedFrame staging (Server B)
+## Faz 2 — SharedFrame staging (49.13.143.139)
 
 ### Akış
 
 ```
 yerel geliştirme ──(SSH tüneli)──> staging DB (yerel DB yok)
       │
-  push staging ──> Jenkins "sharedframe-staging" ──> Server B /opt/sharedframe-staging
+  push staging ──> Jenkins "sharedframe-staging" ──> 49.13.143.139 /opt/sharedframe-staging
       │
-  merge staging → main ──> Jenkins "sharedframe" ──> Server A /opt/sharedframe
+  merge staging → main ──> Jenkins "sharedframe" ──> 138.199.239.103 /opt/sharedframe
 ```
 
 - Git: `staging` branch'i `main`'den açılır. Geliştirme `staging`'de; test edilen hâl `main`'e merge edilir. `main`'e doğrudan commit yok.
@@ -146,9 +146,9 @@ Hedef tablo: [domains.md](domains.md). Varlik360 adresleri değişmez (mobil ba�
 DNS adımları yapıldı (2026-12-18); sunucu adımları [Faz 5](#faz-5--domainleri-kullanan-uç-noktaların-güncellenmesi-en-son)'e taşındı.
 
 1. [x] Hostinger (egelifesciences.com): `alpha`, `alpha-admin` → A `138.199.239.103` (DNS doğrulandı).
-2. [x] Server A nginx `stockexchange`: `server_name`'lere yeni adları ekle, `certbot --nginx -d alpha.egelifesciences.com -d alpha-admin.egelifesciences.com`.
-3. [x] Server A `/var/www/stockexchange/.env` `CORS_ORIGINS`'e yeni adresleri ekle; `docker compose up -d api`.
-4. [x] Server A `/var/www/varlik360/.env` `ALPHA_TERMINAL_API_URL=https://alpha.egelifesciences.com`; `pm2 restart varlik360 --update-env`.
+2. [x] 138.199.239.103 nginx `stockexchange`: `server_name`'lere yeni adları ekle, `certbot --nginx -d alpha.egelifesciences.com -d alpha-admin.egelifesciences.com`.
+3. [x] 138.199.239.103 `/var/www/stockexchange/.env` `CORS_ORIGINS`'e yeni adresleri ekle; `docker compose up -d api`.
+4. [x] 138.199.239.103 `/var/www/varlik360/.env` `ALPHA_TERMINAL_API_URL=https://alpha.egelifesciences.com`; `pm2 restart varlik360 --update-env`.
 5. [x] Kontrol: web, admin, `/api/v1/health` doğrulandı (Varlik360 fon/hisse ekranı kullanıcı kontrolünde).
 6. [x] grovenhouse.com nginx blokları kaldırıldı (`grovenhouse.com` A kayıtları silindiği için 301 gerekmedi).
 7. [x] Repo: `AlphaTerminal/README.md`, `documents/API_ENDPOINTS.md` adresleri; Generator'da [deploy/alphaterminal.md](deploy/alphaterminal.md), [hostinger-dns.md](hostinger-dns.md).
@@ -217,23 +217,24 @@ Değişmeyenler: Varlik360 mobil ve admin (`egelifesciences.com`), AlphaTerminal
 
 ## Faz 6 — Dosya düzeni ve eski kalıntıların temizliği
 
-Taşımalardan sonra eski hâller her yerde duruyor. Sunucular bundan sonra harf (A / B) ile değil IP'siyle anılır: `138.199.239.103`, `49.13.143.139`.
+Sunucular harf (A / B) ile değil IP'siyle anılır: `138.199.239.103` (prod), `49.13.143.139` (test).
 
-### Adlandırma
+### Adlandırma (yapıldı, 2026-12-18)
 
-- [ ] Belgelerde (`servers.md`, `domains.md`, `access.md`, `deploy/*.md`, bu plan) "Server A / B" yerine IP: `138.199.239.103` (prod), `49.13.143.139` (test).
-- [ ] `Generator/secrets/servers/A` → `servers/138.199.239.103`, `servers/B` → `servers/49.13.143.139`; belgelerdeki `scp` yolları da.
-- [ ] `Generator/infra/hosts.env`: `SERVER_A_*` / `SERVER_B_*` yerine anlamlı adlar (ör. `PROD_HOST`, `TEST_HOST`), betiklerde de.
-- [ ] AlphaTerminal'in eski adı `stockexchange` kalkar: sunucu dizini `/var/www/stockexchange`, nginx sitesi `stockexchange`, `secrets/servers/.../stockexchange` → `alphaterminal`. Jenkinsfile, `deploy.sh` ve belgeler buna göre.
+- [x] Belgelerde ve proje yorumlarında "Server A / B" yerine IP.
+- [x] `Generator/secrets/servers/A` → `servers/138.199.239.103`, `servers/B` → `servers/49.13.143.139`; belgelerdeki `scp` yolları da.
+- [x] `Generator/infra/hosts.env`: `PROD_SERVER_HOST` / `PROD_SERVER_IP`, `TEST_SERVER_HOST` / `TEST_SERVER_IP`; Jenkinsfile'lar ve betikler yeni adları kullanır.
+- [x] AlphaTerminal sunucu dizini `/var/www/stockexchange` → `/var/www/alphaterminal`, nginx sitesi `stockexchange` → `alphaterminal`, konteynerler yeni yoldan yeniden oluşturuldu; secrets klasörü `alphaterminal`. Uygulama kodundaki `stockexchange` oturum öneki (tarayıcı localStorage) bilerek değişmedi: değişirse bütün kullanıcıların oturumu kapanır.
 
 ### Kalıntılar
 
-- [ ] `Generator/secrets/servers/B/sharedframe/` (eski prod `.env`, prod artık 138.199.239.103'te): A'daki kopya güncel olduğu doğrulanınca silinir.
-- [x] 49.13.143.139'daki eski SharedFrame prod image'ları silindi (2026-12-18; disk %54 → %44).
-- [ ] 49.13.143.139'da eski SharedFrame prod: `/opt/sharedframe`, `sharedframe_*` volume'ları, `/root/sharedframe-migration-2026-12-18.dump`. Bir hafta sorun çıkmazsa silinir.
-- [x] Deploy sonrası Docker temizliği (2026-12-18): SharedFrame ve CeyizDefterim `scripts/deploy.sh` (`docker_cleanup`), AlphaTerminal `Jenkinsfile` ve `deploy.sh`: `docker image prune -f` + `docker builder prune -f --keep-storage 4GB`. Varlik360 Docker kullanmıyor (PM2), gerek yok.
-- [x] 49.13.143.139 UFW'deki `5080/tcp`, `5173/tcp` kuralları silindi (2026-12-18).
-- [ ] Projelerdeki eski adres / sunucu anlatımları (grovenhouse.com, `ceyiz-*.sharedframe.com`, eski VPS notları): AlphaTerminal `README.md`, `documents/*`, CeyizDefterim compose yorumları.
+- [x] `Generator/secrets/servers/B/sharedframe/` silindi (prod kopyasıyla aynıydı).
+- [x] Kullanılmayan sertifikalar silindi: 138.199.239.103 `grovenhouse.com`; 49.13.143.139 `ceyiz`, `grovenhouse.com`, `sharedframe.com`.
+- [x] Projelerdeki eski adresler (grovenhouse.com) yeni adreslere çevrildi; `partners.grovenhouse.com` e-posta etiketi bilerek kaldı (DB kayıtları).
+- [x] 49.13.143.139'daki eski SharedFrame prod image'ları silindi; deploy sonrası Docker temizliği; UFW `5080` / `5173` silindi.
+- [ ] Geçiş kalıntıları, repolar push edilip ilk Jenkins çalıştırmaları geçince silinir: 138.199.239.103'teki `/var/www/stockexchange` symlink'i (eski Jenkinsfile için) ve `hosts.env`'deki eski `SERVER_A_*` / `SERVER_B_*` takma adları.
+- [ ] 2026-12-25'ten sonra (bir hafta sorunsuz geçerse): 49.13.143.139'da eski SharedFrame prod `/opt/sharedframe`, `sharedframe_*` volume'ları, `/root/sharedframe-migration-2026-12-18.dump`.
+- [ ] 49.13.143.139'da `neosdanismanlik.net` sitesi (`/var/www/neos` + sertifika) kullanılmıyor: domain Squarespace'e gidiyor, nginx'te etkin değil. Kullanıcı kararı: silinsin mi.
 
 ## Açık konular
 

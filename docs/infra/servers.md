@@ -6,7 +6,7 @@ Son kontrol: 2026-12-18, SSH ile.
 
 ## Özet
 
-| | **Server A (prod)** | **Server B (test)** |
+| | **138.199.239.103 (prod)** | **49.13.143.139 (test)** |
 | --- | --- | --- |
 | IPv4 | `138.199.239.103` | `49.13.143.139` |
 | SSH | `ssh root@138.199.239.103` | `ssh root@49.13.143.139` |
@@ -23,11 +23,11 @@ Son kontrol: 2026-12-18, SSH ile.
 | UFW | OpenSSH, Nginx Full | OpenSSH, 80, 443, Nginx Full |
 | Let's Encrypt | `egelifesciences.com`, `alpha.egelifesciences.com`, `sharedframe.com` | `staging.sharedframe.com`, `ceyiz-egelifesciences`, `neosdanismanlik.net` (eski: `sharedframe.com`, `grovenhouse.com`, `ceyiz`; Faz 6'da silinecek) |
 
-## Server A — `138.199.239.103` (prod)
+## 138.199.239.103 — `138.199.239.103` (prod)
 
 | Proje | Dizin | Çalışma | Domain |
 | --- | --- | --- | --- |
-| AlphaTerminal | `/var/www/stockexchange` | Docker: `alpha-api` (`:8765`), `alpha-jobs`, `alpha-mongo` (`127.0.0.1:27017`, mongo 7.0.14). Web ve admin `apps/*/dist`'ten nginx ile | `alpha.egelifesciences.com`, `alpha-admin.egelifesciences.com` |
+| AlphaTerminal | `/var/www/alphaterminal` | Docker: `alpha-api` (`:8765`), `alpha-jobs`, `alpha-mongo` (`127.0.0.1:27017`, mongo 7.0.14). Web ve admin `apps/*/dist`'ten nginx ile | `alpha.egelifesciences.com`, `alpha-admin.egelifesciences.com` |
 | Varlik360 backend + admin | `/var/www/varlik360` | PM2 `varlik360` (node, `:3000`), admin `apps/admin/dist`. DB MongoDB Atlas'ta, sunucuda değil | `egelifesciences.com`, `www`, `admin` |
 | SharedFrame (prod) | `/opt/sharedframe` | Docker compose (`-p sharedframe`): `db` (`127.0.0.1:5432`, postgres 16), `api` (`127.0.0.1:5080`), `worker`, `web` (`127.0.0.1:3001`), `admin` (`127.0.0.1:5173`). Mailpit yok (gerçek SMTP) | `sharedframe.com`, `www`, `api`, `admin` |
 
@@ -50,7 +50,7 @@ Bellek (2026-12-18 canlı ölçüm; parantez içi compose limiti):
 
 Disk (2026-12-18, `docker builder prune` sonrası): Docker image 10.3 GB, volume 2.84 GB (`hf_cache` + `mongo` + `sharedframe`), build cache 0B; journald `SystemMaxUse=500M` sınırlı.
 
-## Server B — `49.13.143.139` (test)
+## 49.13.143.139 — `49.13.143.139` (test)
 
 | Proje | Dizin | Çalışma | Domain |
 | --- | --- | --- | --- |
@@ -93,4 +93,4 @@ DNS: tüm domainler Hostinger hPanel'de; A kayıtları yukarıdaki IP'lere.
 ## Açık konular
 
 - Hetzner otomatik yedekleme kapalı; şimdilik gerek görülmedi (karar 2026-12-18).
-- Yapıldı (2026-12-18): `alpha-api` yalnız `127.0.0.1:8765`; Server B UFW'den `5080/tcp`, `5173/tcp` silindi; deploy'lardan sonra Docker temizliği.
+- Yapıldı (2026-12-18): `alpha-api` yalnız `127.0.0.1:8765`; 49.13.143.139 UFW'den `5080/tcp`, `5173/tcp` silindi; deploy'lardan sonra Docker temizliği.

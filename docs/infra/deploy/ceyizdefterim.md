@@ -1,6 +1,6 @@
 # CeyizDefterim — deploy
 
-Sunucu: Server B ([servers.md](../servers.md)), dizin `/opt/ceyizdefterim`. Domain: [domains.md](../domains.md).
+Sunucu: 49.13.143.139 ([servers.md](../servers.md)), dizin `/opt/ceyizdefterim`. Domain: [domains.md](../domains.md).
 
 | Ne | Adres | Sunucuda |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ scripts/deploy.sh all      # ya da: api | admin | sync
 
 Jenkins: [`CeyizDefterim/Jenkinsfile`](../../../../CeyizDefterim/Jenkinsfile), elle tetiklenir (API, Admin); betiği checkout edilen workspace'ten çalıştırır (`scripts/deploy.sh api|admin`).
 
-Jenkins job `ceyizdefterim` kurulu (`main` → Server B `/opt/ceyizdefterim`). Repo adresi `git@github-ceyizdefterim:atakanimo/CeyizDefterim.git`: salt-okunur deploy key, `~/.ssh/config` alias'ı; Jenkins'te kimlik bilgisi gerekmez (bkz. [access.md](../access.md)).
+Jenkins job `ceyizdefterim` kurulu (`main` → 49.13.143.139 `/opt/ceyizdefterim`). Repo adresi `git@github-ceyizdefterim:atakanimo/CeyizDefterim.git`: salt-okunur deploy key, `~/.ssh/config` alias'ı; Jenkins'te kimlik bilgisi gerekmez (bkz. [access.md](../access.md)).
 
 Mobil sürüm: `apps/mobile/Jenkinsfile` (Firebase App Distribution, TestFlight). Git kimlik bilgisi: [jenkins-git-credentials.md](jenkins-git-credentials.md).
 
@@ -43,5 +43,5 @@ Tek değeri okumak: `ssh root@49.13.143.139 'grep ^ANAHTAR= /opt/ceyizdefterim/.
 Değiştirdikten sonra Generator'daki kopyayı güncelle:
 
 ```bash
-scp root@49.13.143.139:/opt/ceyizdefterim/.env ~/Documents/Project/Atakan/Generator/secrets/servers/B/ceyizdefterim/.env
+scp root@49.13.143.139:/opt/ceyizdefterim/.env ~/Documents/Project/Atakan/Generator/secrets/servers/49.13.143.139/ceyizdefterim/.env
 ```

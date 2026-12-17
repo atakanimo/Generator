@@ -8,7 +8,7 @@ Domain **Hostinger hesabında** kayıtlı. DNS kayıtları Hostinger **hPanel** 
 | https://alpha-admin.egelifesciences.com | Admin panel |
 | `https://alpha.egelifesciences.com/api/v1/...` | API (nginx → Docker, ayrı subdomain gerekmez) |
 
-Sunucu: **Server A** (`138.199.239.103`). IP, SSH, donanım ve sunucudaki diğer projeler: [`Generator/docs/infra/servers.md`](servers.md). IP orada değişirse aşağıdaki A kayıtları da değişir.
+Sunucu: **138.199.239.103**. IP, SSH, donanım ve sunucudaki diğer projeler: [`Generator/docs/infra/servers.md`](servers.md). IP orada değişirse aşağıdaki A kayıtları da değişir.
 
 Sunucu kurulumu: [deploy/alphaterminal.md](deploy/alphaterminal.md).
 
@@ -150,7 +150,7 @@ Certbot hata verirse: önce `dig` ile IP, VPS’te `ufw allow 'Nginx Full'`, ngi
 ```text
 Kullanıcı → alpha.egelifesciences.com (Hostinger DNS A → VPS_IP)
          → Hetzner nginx :443
-         → /var/www/stockexchange/apps/web/dist
+         → /var/www/alphaterminal/apps/web/dist
 
 Kullanıcı → alpha-admin.egelifesciences.com (A alpha-admin → VPS_IP)
          → nginx → apps/admin/dist
