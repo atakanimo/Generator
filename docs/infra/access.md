@@ -65,7 +65,7 @@ Projelerdeki dosyaların yerinde bu klasöre işaret eden symlink durur; projele
 | `Varlik360-Backend-Admin-App/serviceAccountKey.json` | aynı yol | Firebase admin anahtarı (sunucudakiyle aynı) |
 | `AlphaTerminal/tests/e2e/.env` | aynı yol | E2E test hesapları |
 | `apple/AuthKey_S9XS58AJBT.p8` | `*/apps/mobile/ios/fastlane/AuthKey_S9XS58AJBT.p8` (Varlik360, CeyizDefterim) | App Store Connect API anahtarı. Fastfile varsayılan olarak buradan okur (`ASC_KEY_PATH` ile değişir); Jenkins aynı Mac'te olduğu için mobil build'ler de buradan alır |
-| `apple/AuthKey_A64SSCF9PK.p8` | — | Apple anahtarı (Varlik360, 2026-01-27). Kodda kullanılmıyor. Türü (Sign in with Apple / APNs / App Store Connect) Apple Developer → Keys'te görülür. Sign in with Apple anahtarıysa Varlik360'ın hesap silmede Apple token iptali için sunucu `.env`'ine `APPLE_TEAM_ID=28FM5GV985`, `APPLE_KEY_ID=A64SSCF9PK`, `APPLE_PRIVATE_KEY` girilir (bugün ayarlı değil, iptal atlanıyor) |
+| `apple/AuthKey_A64SSCF9PK.p8` | — | Sign in with Apple anahtarı (Varlik360, 2026-01-27). Hesap silinince Apple token iptali için (`src/core/auth/apple-token.ts`, App Store kuralı): Varlik360 sunucu ve yerel `.env`'inde `APPLE_TEAM_ID=28FM5GV985`, `APPLE_KEY_ID=A64SSCF9PK`, `APPLE_PRIVATE_KEY` (tek satır, `\n`'li), 2026-12-18 |
 | `apple/SubscriptionKey_H2TDL6Y769.p8` | — | App Store In-App Purchase anahtarı (Varlik360, 2026-01-27). Kodda kullanılmıyor; RevenueCat paneline yüklenir (abonelik doğrulama) |
 | `servers/A/stockexchange/.env` | — (sunucuda `/var/www/stockexchange/.env`) | AlphaTerminal prod |
 | `servers/A/varlik360/.env`, `serviceAccountKey.json`, `apps/admin/.env` | — (sunucuda `/var/www/varlik360/`) | Varlik360 prod |
