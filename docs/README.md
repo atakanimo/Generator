@@ -26,6 +26,12 @@ Model dosyası → Parser (stack'e özel) → NormalizedModel v2 → manifest v3
 | [admin-base-package.md](admin-base-package.md) | `@atakanimo/ata-admin-base` paketi: geliştirme, host kurulumu |
 | [generator-ui.md](generator-ui.md) | Generator arayüzü: ekranlar, IPC, model editörü |
 | [verification.md](verification.md) | Doğrulama betikleri (`scripts/verify/`) ve kapılar |
+| [infra/servers.md](infra/servers.md) | Host projelerin sunucuları: IP, donanım, hangi proje nerede, kaynak kullanımı. Projelerin deploy dokümanları buna bağlanır |
+| [infra/domains.md](infra/domains.md) | Domainler, DNS kayıtları, tek domain hedefi |
+| [infra/access.md](infra/access.md) | Sunucu, panel ve servis erişimi; gizli değerlerin yeri (değerler yazılmaz) |
+| [infra/deploy/](infra/deploy/) | Projelerin deploy belgeleri: [alphaterminal](infra/deploy/alphaterminal.md), [varlik360](infra/deploy/varlik360.md), [sharedframe](infra/deploy/sharedframe.md), [ceyizdefterim](infra/deploy/ceyizdefterim.md), [jenkins-git-credentials](infra/deploy/jenkins-git-credentials.md). Her birinde terminalden `.env` erişimi |
+| [infra/hostinger-dns.md](infra/hostinger-dns.md) | Hostinger hPanel'de DNS kaydı ekleme / değiştirme rehberi |
+| [infra/tasima-plani.md](infra/tasima-plani.md) | Prod Server A / test Server B taşıma planı, SharedFrame staging, yerelden staging DB erişimi |
 | Açık konular | Her dokümanın sonundaki "Açık konular" bölümü |
 
 ## Kurallar

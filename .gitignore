@@ -30,3 +30,6 @@ scripts/verify/out/
 # .NET asset şablonlarında yanlışlıkla oluşan build çıktısı (dotnet build asset klasöründe çalışırsa)
 src/generator-assets/**/bin/
 src/generator-assets/**/obj/
+
+# Gizli değerler (şifre, anahtar, .env). Git'e asla girmez; bkz. docs/infra/access.md
+secrets/
