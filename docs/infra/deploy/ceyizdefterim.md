@@ -21,7 +21,7 @@ scripts/deploy.sh all      # ya da: api | admin | sync
 
 Jenkins: [`CeyizDefterim/Jenkinsfile`](../../../../CeyizDefterim/Jenkinsfile), elle tetiklenir (API, Admin); betiği checkout edilen workspace'ten çalıştırır (`scripts/deploy.sh api|admin`).
 
-Jenkins job `ceyizdefterim` kurulu (`main` → Server B `/opt/ceyizdefterim`). İlk çalıştırmada Repo SSH erişimi ([jenkins-git-credentials.md](jenkins-git-credentials.md)) ile doğrulanır.
+Jenkins job `ceyizdefterim` kurulu (`main` → Server B `/opt/ceyizdefterim`). Repo adresi `git@github-ceyizdefterim:atakanimo/CeyizDefterim.git`: salt-okunur deploy key, `~/.ssh/config` alias'ı; Jenkins'te kimlik bilgisi gerekmez (bkz. [access.md](../access.md)).
 
 Mobil sürüm: `apps/mobile/Jenkinsfile` (Firebase App Distribution, TestFlight). Git kimlik bilgisi: [jenkins-git-credentials.md](jenkins-git-credentials.md).
 

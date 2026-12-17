@@ -25,12 +25,31 @@ Ayrıntı: [servers.md](servers.md). Proje bazında deploy ve terminalden `.env`
 | MongoDB Atlas | cloud.mongodb.com | Varlik360 veritabanı (`assetyApp`) |
 | Cloudflare R2 | dash.cloudflare.com | SharedFrame medya |
 
-## Jenkins kimlik bilgileri (ID'ler)
+## GitHub erişimi (Jenkins, bu Mac)
 
-| ID | Ne için |
-| --- | --- |
-| `stockexchange-ssh-key` | Varlik360 repo push (mobil sürüm etiketi) |
-| `github-ssh-key` | CeyizDefterim repo |
+Her repo için ayrı, salt-okunur deploy key; `~/.ssh/config`'te alias. Jenkins job'ları repo adresinde alias'ı kullanır, Jenkins'te kimlik bilgisi gerekmez.
+
+| Repo | Alias | Anahtar |
+| --- | --- | --- |
+| AlphaTerminal | `github-alphaterminal` | `~/.ssh/id_ed25519_alphaterminal` |
+| Varlik360-Backend-Admin-App | `github-varlik360` | `~/.ssh/id_ed25519_varlik360` |
+| CeyizDefterim | `github-ceyizdefterim` | `~/.ssh/id_ed25519_ceyizdefterim` (2026-12-18) |
+| SharedFrame | `github.com` (varsayılan) | `~/.ssh/id_ed25519` |
+
+GitHub'da her repoda ayrıca sunucunun kendi deploy key'i var (AlphaTerminal / Varlik360: "Hetzner VPS", CeyizDefterim: "vps-49.13.143.139").
+
+## Jenkins kimlik bilgileri
+
+`~/.jenkins/credentials.xml` yok: Jenkins'te kayıtlı kimlik bilgisi yok (2026-12-18). Değerler şifre / token olduğu için Jenkins → Manage Jenkins → Credentials ekranından kullanıcı girer.
+
+| ID | Tür | Kim kullanır | Değer nereden |
+| --- | --- | --- | --- |
+| `varlik360-github-write` (eski adı `stockexchange-ssh-key`) | SSH Username with private key, Username `git` | Varlik360 mobil sürüm: sürüm commit'ini `main`'e push eder | `Generator/secrets/jenkins/varlik360-github-write` (GitHub'da yazma yetkili deploy key "jenkins-local mobil sürüm (yazma)", 2026-12-18) |
+| `firebase-token` | Secret text | Varlik360 mobil: APK → Firebase App Distribution | `firebase login:ci` çıktısı |
+| `mac-login-pass` | Secret text | Varlik360 mobil iOS: keychain kilidini açar | Mac giriş şifresi |
+| `github-ssh-key` | SSH Username with private key | CeyizDefterim mobil Jenkinsfile (mobil job yok) | Gerekirse yazma yetkili deploy key |
+
+Mobil sürüm çıkarılmadıkça (Varlik360'ta `DEPLOY_MOBILE` işaretsiz) hiçbiri gerekmez; sunucu deploy'ları SSH anahtarıyla çalışır.
 
 ## Gizli değerler: `Generator/secrets/`
 
