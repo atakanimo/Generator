@@ -65,6 +65,8 @@ Projelerdeki dosyaların yerinde bu klasöre işaret eden symlink durur; projele
 | `Varlik360-Backend-Admin-App/serviceAccountKey.json` | aynı yol | Firebase admin anahtarı (sunucudakiyle aynı) |
 | `AlphaTerminal/tests/e2e/.env` | aynı yol | E2E test hesapları |
 | `apple/AuthKey_S9XS58AJBT.p8` | `*/apps/mobile/ios/fastlane/AuthKey_S9XS58AJBT.p8` (Varlik360, CeyizDefterim) | App Store Connect API anahtarı. Fastfile varsayılan olarak buradan okur (`ASC_KEY_PATH` ile değişir); Jenkins aynı Mac'te olduğu için mobil build'ler de buradan alır |
+| `apple/AuthKey_A64SSCF9PK.p8` | — | Apple anahtarı (Varlik360, 2026-01-27). Kodda kullanılmıyor. Türü (Sign in with Apple / APNs / App Store Connect) Apple Developer → Keys'te görülür. Sign in with Apple anahtarıysa Varlik360'ın hesap silmede Apple token iptali için sunucu `.env`'ine `APPLE_TEAM_ID=28FM5GV985`, `APPLE_KEY_ID=A64SSCF9PK`, `APPLE_PRIVATE_KEY` girilir (bugün ayarlı değil, iptal atlanıyor) |
+| `apple/SubscriptionKey_H2TDL6Y769.p8` | — | App Store In-App Purchase anahtarı (Varlik360, 2026-01-27). Kodda kullanılmıyor; RevenueCat paneline yüklenir (abonelik doğrulama) |
 | `servers/A/stockexchange/.env` | — (sunucuda `/var/www/stockexchange/.env`) | AlphaTerminal prod |
 | `servers/A/varlik360/.env`, `serviceAccountKey.json`, `apps/admin/.env` | — (sunucuda `/var/www/varlik360/`) | Varlik360 prod |
 | `servers/B/sharedframe/.env` | — (sunucuda `/opt/sharedframe/.env`) | SharedFrame prod |
@@ -87,3 +89,7 @@ Tüm projeler sunucu adreslerini tek kaynaktan — [`Generator/infra/hosts.env`]
 | `SharedFrame/scripts/deploy.sh` | `SERVER_A_HOST` (`prod`) / `SERVER_B_HOST` (`staging`) |
 | `SharedFrame/scripts/staging-tunnel.sh` | `SERVER_B_HOST` |
 | `CeyizDefterim/scripts/deploy.sh` | `SERVER_B_HOST` |
+
+Apple `.p8` dosyaları Apple'dan yalnız bir kez indirilir; asılları iCloud'da (`AtakanDosyalar/Apps/Varlik360/`) yedek olarak durur, `Generator/secrets/apple/` çalışma kopyasıdır.
+
+iCloud'daki `serviceAccountKey.json` aynı Firebase servis hesabının **eski bir anahtarı** (prod'dakinden farklı `private_key_id`); hiçbir yerde kullanılmıyor. Google Cloud → IAM → Service Accounts → `firebase-adminsdk-fbsvc` → Keys'ten silinmeli (hâlâ geçerliyse), dosya da silinebilir.
