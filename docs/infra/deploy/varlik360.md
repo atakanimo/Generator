@@ -162,8 +162,8 @@ Sonra `.env`, `serviceAccountKey.json`, `apps/admin/.env.production` dosyaların
 ```bash
 cd /var/www/varlik360
 export PATH="/root/.nvm/versions/node/v24.3.0/bin:$PATH"
-yarn install --frozen-lockfile && yarn build
-yarn --cwd apps/admin install --frozen-lockfile && yarn --cwd apps/admin build
+yarn install && yarn build
+yarn --cwd apps/admin install && yarn --cwd apps/admin build
 pm2 restart varlik360 --update-env
 pm2 save
 ```
@@ -276,10 +276,10 @@ mkdir -p logs/app logs/jobs
 cd /var/www/varlik360
 export PATH="/root/.nvm/versions/node/v24.3.0/bin:$PATH"
 
-yarn install --frozen-lockfile
+yarn install
 yarn build
 
-yarn --cwd apps/admin install --frozen-lockfile
+yarn --cwd apps/admin install
 yarn --cwd apps/admin build
 ```
 
@@ -388,14 +388,14 @@ git reset --hard origin/main
 
 mkdir -p logs/app logs/jobs
 
-yarn install --frozen-lockfile
+yarn install
 yarn build
 
 # Yalnız ortak loglamaya geçilen ilk deploy’da, pm2 restart’tan önce bir kez:
 # ./node_modules/.bin/ts-node scripts/purge-legacy-logs.ts          # kuru çalışma
 # ./node_modules/.bin/ts-node scripts/purge-legacy-logs.ts --apply  # eski auditlogs + LOG_DIR siler
 
-yarn --cwd apps/admin install --frozen-lockfile
+yarn --cwd apps/admin install
 yarn --cwd apps/admin build
 
 pm2 restart varlik360 --update-env
