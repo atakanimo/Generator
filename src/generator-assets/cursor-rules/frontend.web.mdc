@@ -235,6 +235,8 @@ customTranslate('auth', 'login')
 - Kullanıcıya görünen her metin çeviridedir: JSX metni, `aria-label`, `title` / tooltip, `alt`, `placeholder`, buton ve chip etiketleri, yerel toast'lar. Marka adı ve geliştirici logları hariç.
 - `helper/` metin üretmez; anahtar döner, metni bileşen çevirir.
 
+Dil önekli adresler (yalnızca çok dilli ve aramada çıkması gereken web sitelerinde; her projeye otomatik uygulanmaz): aramada çıkan sayfalar dil önekli adres kullanır (`/:lang/...`). Bu sayfalar tek bir `/:lang` üst route'unun alt route'larıdır; dil route parametresinden (`useParams`) okunur, geçersiz dil 404'tür. Uygulama, panel, QR ve e-posta adresleri öneksiz kalır. Dil listesi ve önekli sayfalar tek dosyada tutulur (`src/i18n/languages.ts`); build (sayfa HTML'leri, sitemap) ve nginx bu listeye bağlıdır. Generator route ve i18n dosyalarını yazmaz; bu yapı projede elle kurulur.
+
 ## Dependencies
 
 - Projede olan kütüphaneyi kendi uygulamandan önce kullan; yetenek eksik demeden önce tiplerine / dokümanına bak.
