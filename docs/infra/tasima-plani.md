@@ -73,7 +73,7 @@ yerel geliştirme ──(SSH tüneli)──> staging DB (yerel DB yok)
 | Stripe | live anahtarlar | test anahtarları, test modunda ayrı webhook: `https://staging-api.sharedframe.com/api/payments/stripe/webhook` |
 | R2 bucket | prod bucket | ayrı `sharedframe-staging` bucket |
 | Mail | gerçek SMTP | mailpit (dışarı mail gitmez); ekranı ve SMTP'si yalnız sunucuya açık (`127.0.0.1:8026`, `127.0.0.1:1026`), erişim SSH tüneliyle |
-| Arama motoru | açık | `X-Robots-Tag: noindex` + web'de basic auth |
+| Arama motoru | açık | `X-Robots-Tag: noindex` (basic auth 2026-12-18 kaldırıldı) |
 | Bellek | mevcut limitler | worker 1 GB (`Jobs__ExportMemoryMb` 512), diğerleri aynı |
 
 Subdomain adları CeyizDefterim'in düz şemasına uyar (`ceyiz-api.sharedframe.com`): tek seviye, tek sertifikada toplanabilir.

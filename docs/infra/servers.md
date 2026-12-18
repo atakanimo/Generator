@@ -54,7 +54,7 @@ Disk (2026-12-18, `docker builder prune` sonrası): Docker image 10.3 GB, volume
 
 | Proje | Dizin | Çalışma | Domain |
 | --- | --- | --- | --- |
-| SharedFrame (staging) | `/opt/sharedframe-staging` | Docker compose (`-p sharedframe-staging`): `web` (`127.0.0.1:3002`, basic auth + `noindex`), `admin` (`127.0.0.1:5174`, `noindex`), `api` (`127.0.0.1:5081`, `noindex`), `worker` (`1 GiB`, `Jobs__ExportMemoryMb=512`), `db` (`127.0.0.1:5433`, postgres 16), `mailpit` (`127.0.0.1:8026` UI / `1026` SMTP) | `staging.sharedframe.com`, `staging-api.sharedframe.com`, `staging-admin.sharedframe.com` |
+| SharedFrame (staging) | `/opt/sharedframe-staging` | Docker compose (`-p sharedframe-staging`): `web` (`127.0.0.1:3002`, `noindex`, şifre yok), `admin` (`127.0.0.1:5174`, `noindex`), `api` (`127.0.0.1:5081`, `noindex`), `worker` (`1 GiB`, `Jobs__ExportMemoryMb=512`), `db` (`127.0.0.1:5433`, postgres 16), `mailpit` (`127.0.0.1:8026` UI / `1026` SMTP) | `staging.sharedframe.com`, `staging-api.sharedframe.com`, `staging-admin.sharedframe.com` |
 | CeyizDefterim | `/opt/ceyizdefterim` | Docker compose: `api` (`127.0.0.1:5090`), `admin` (`127.0.0.1:5183`), `db` (postgres 16, dışarı açık değil) | `ceyiz-api.egelifesciences.com`, `ceyiz-admin.egelifesciences.com` (sertifika `ceyiz-egelifesciences`) |
 | neosdanismanlik.net | `/var/www/neos` | Statik Angular build | `neosdanismanlik.net` |
 

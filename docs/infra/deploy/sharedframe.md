@@ -8,7 +8,7 @@ Sunucular: **Prod** `138.199.239.103` (`/opt/sharedframe`) ve **Staging** `49.13
 | --- | --- | --- |
 | Dizin | `/opt/sharedframe` | `/opt/sharedframe-staging` |
 | Compose projesi | `sharedframe` | `sharedframe-staging` |
-| Web | https://sharedframe.com (`127.0.0.1:3001`) | https://staging.sharedframe.com (`127.0.0.1:3002`, basic auth + `noindex`) |
+| Web | https://sharedframe.com (`127.0.0.1:3001`) | https://staging.sharedframe.com (`127.0.0.1:3002`, `noindex`, şifre yok) |
 | Web (www) | https://www.sharedframe.com (`301` → apex) | — |
 | Admin | https://admin.sharedframe.com (`127.0.0.1:5173`) | https://staging-admin.sharedframe.com (`127.0.0.1:5174`, `noindex`) |
 | API | https://api.sharedframe.com (`127.0.0.1:5080`) | https://staging-api.sharedframe.com (`127.0.0.1:5081`, `noindex`) |
@@ -24,7 +24,6 @@ Swagger her iki ortamda da açık (`Swagger__Enabled=true`). İlk admin `src/Sha
 
 Google ile giriş için Google Cloud'da yetkili JavaScript kaynakları: `https://sharedframe.com`, `https://www.sharedframe.com` ve `https://staging.sharedframe.com`.
 
-Staging web basic auth bilgisi yerel `Generator/secrets/sharedframe/staging-49.13.143.139/basic-auth.txt` dosyasında, sunucudaki şifre hash'i `/etc/nginx/sharedframe-staging.htpasswd` dosyasındadır.
 
 ## Stripe webhook
 

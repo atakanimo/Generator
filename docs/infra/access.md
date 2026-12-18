@@ -65,7 +65,7 @@ secrets/
 ├── sharedframe/
 │   ├── local/.env, tests/e2e/.env        ← SharedFrame/.env, tests/e2e/.env
 │   ├── prod-138.199.239.103/.env         ← /opt/sharedframe/.env
-│   └── staging-49.13.143.139/            ← /opt/sharedframe-staging/.env, basic-auth.txt
+│   └── staging-49.13.143.139/            ← /opt/sharedframe-staging/.env
 ├── varlik360/
 │   ├── local/.env, serviceAccountKey.json ← Varlik360-Backend-Admin-App/…
 │   └── prod-138.199.239.103/             ← /var/www/varlik360/.env, serviceAccountKey.json, apps/admin/.env
