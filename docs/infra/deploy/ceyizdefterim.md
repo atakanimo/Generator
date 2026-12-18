@@ -43,5 +43,5 @@ Tek değeri okumak: `ssh root@49.13.143.139 'grep ^ANAHTAR= /opt/ceyizdefterim/.
 Değiştirdikten sonra Generator'daki kopyayı güncelle:
 
 ```bash
-scp root@49.13.143.139:/opt/ceyizdefterim/.env ~/Documents/Project/Atakan/Generator/secrets/servers/49.13.143.139/ceyizdefterim/.env
+scp root@49.13.143.139:/opt/ceyizdefterim/.env ~/Documents/Project/Atakan/Generator/secrets/ceyizdefterim/test-49.13.143.139/.env
 ```

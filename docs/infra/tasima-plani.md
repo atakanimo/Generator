@@ -28,7 +28,7 @@ Karar 2026-12-17. Sunucu bilgileri: [servers.md](servers.md). Bu belge yapılaca
 Mimari farkı: A x86_64, B arm64. Image'lar sunucuda build edildiği için kod tarafı sorun değil. Postgres volume'u **kopyalanmaz**, `pg_dump` / `pg_restore` ile taşınır. Medya Cloudflare R2'de, sunucuda değil; taşınmaz.
 
 1. [x] `deploy.sh`'yi ortam parametreli yap (Faz 2'deki yapı); prod hedefi `root@138.199.239.103:/opt/sharedframe` (`DEPLOY_ENV=prod|staging`, `stack` + `nginx-http` hedefleri ve `sharedframe.conf` nginx 1.18 `listen 443 ssl http2` uyumu).
-2. [x] A'ya `.env`'yi kopyala (`Generator/secrets/servers/138.199.239.103/sharedframe/.env` yedeğiyle), `DEPLOY_ENV=prod scripts/deploy.sh stack` ve `nginx-http` ile stack'i ayağa kaldır (DNS henüz B'de).
+2. [x] A'ya `.env`'yi kopyala (`Generator/secrets/sharedframe/prod-138.199.239.103/.env` yedeğiyle), `DEPLOY_ENV=prod scripts/deploy.sh stack` ve `nginx-http` ile stack'i ayağa kaldır (DNS henüz B'de).
 3. [x] Bakım penceresi: B'de api + worker'ı durdur → `pg_dump -Fc` (`sha256` doğrulandı) → A'da `pg_restore` → A'da api + worker başlat (4 kullanıcı, 6 etkinlik, 5 medya doğrulandı).
 4. [x] Hostinger'da `@`, `www`, `api`, `admin` A kayıtlarını `138.199.239.103` yap. TTL önceden düşürülürse geçiş hızlanır.
 5. [x] A'da certbot ile sertifikaları al (`DEPLOY_ENV=prod scripts/deploy.sh nginx` ile 4 domain için `2027-03-17`'ye kadar sertifika alındı, HTTPS nginx aktif).
@@ -197,7 +197,7 @@ DNS 2026-12-18'de hedef hâline çekildi ([domains.md](domains.md)); `grovenhous
 
 ### Yerel (yapıldı, 2026-12-18)
 
-- [x] Varlik360 yerel `.env` (`Generator/secrets/Varlik360-Backend-Admin-App/.env`): `ALPHA_TERMINAL_API_URL=https://alpha.egelifesciences.com`
+- [x] Varlik360 yerel `.env` (`Generator/secrets/varlik360/local/.env`): `ALPHA_TERMINAL_API_URL=https://alpha.egelifesciences.com`
 - [x] Varlik360 `tests/e2e/.env.example`: aynı adres
 - [x] CeyizDefterim mobil `apps/mobile/.env.prod`: `API_URL = https://ceyiz-api.egelifesciences.com` (yeni mobil sürümle yayına çıkar)
 
@@ -222,7 +222,7 @@ Sunucular harf (A / B) ile değil IP'siyle anılır: `138.199.239.103` (prod), `
 ### Adlandırma (yapıldı, 2026-12-18)
 
 - [x] Belgelerde ve proje yorumlarında "Server A / B" yerine IP.
-- [x] `Generator/secrets/servers/A` → `servers/138.199.239.103`, `servers/B` → `servers/49.13.143.139`; belgelerdeki `scp` yolları da.
+- [x] `Generator/secrets` proje başına düzenlendi (2026-12-18): `<proje>/local/` (yerel, projedeki symlink'ler buraya bakar) ve `<proje>/prod-<IP>/`, `staging-<IP>/`, `test-<IP>/` (sunucu kopyaları); `apple/`, `jenkins/` ortak. Ayrıntı: [access.md](access.md).
 - [x] `Generator/infra/hosts.env`: `PROD_SERVER_HOST` / `PROD_SERVER_IP`, `TEST_SERVER_HOST` / `TEST_SERVER_IP`; Jenkinsfile'lar ve betikler yeni adları kullanır.
 - [x] AlphaTerminal sunucu dizini `/var/www/stockexchange` → `/var/www/alphaterminal`, nginx sitesi `stockexchange` → `alphaterminal`, konteynerler yeni yoldan yeniden oluşturuldu; secrets klasörü `alphaterminal`. Uygulama kodundaki `stockexchange` oturum öneki (tarayıcı localStorage) bilerek değişmedi: değişirse bütün kullanıcıların oturumu kapanır.
 
@@ -234,7 +234,7 @@ Sunucular harf (A / B) ile değil IP'siyle anılır: `138.199.239.103` (prod), `
 - [x] 49.13.143.139'daki eski SharedFrame prod image'ları silindi; deploy sonrası Docker temizliği; UFW `5080` / `5173` silindi.
 - [ ] Geçiş kalıntıları, repolar push edilip ilk Jenkins çalıştırmaları geçince silinir: 138.199.239.103'teki `/var/www/stockexchange` symlink'i (eski Jenkinsfile için) ve `hosts.env`'deki eski `SERVER_A_*` / `SERVER_B_*` takma adları.
 - [ ] 2026-12-25'ten sonra (bir hafta sorunsuz geçerse): 49.13.143.139'da eski SharedFrame prod `/opt/sharedframe`, `sharedframe_*` volume'ları, `/root/sharedframe-migration-2026-12-18.dump`.
-- [ ] 49.13.143.139'da `neosdanismanlik.net` sitesi (`/var/www/neos` + sertifika) kullanılmıyor: domain Squarespace'e gidiyor, nginx'te etkin değil. Kullanıcı kararı: silinsin mi.
+- [x] 49.13.143.139'daki kullanılmayan `neosdanismanlik.net` sitesi (`/var/www/neos`, sertifika) silindi (2026-12-18).
 
 ## Açık konular
 

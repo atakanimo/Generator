@@ -459,10 +459,10 @@ Credential'lar için bkz. [jenkins-git-credentials.md](jenkins-git-credentials.m
 
 ## .env — terminalden erişme ve değiştirme
 
-Yerelde dosyalar `Generator/secrets/Varlik360-Backend-Admin-App/` altında (`.env`, `serviceAccountKey.json`); projedekiler bağlantı.
+Yerelde dosyalar `Generator/secrets/varlik360/local/` altında (`.env`, `serviceAccountKey.json`); projedekiler bağlantı.
 
 ```bash
-nano ~/Documents/Project/Atakan/Generator/secrets/Varlik360-Backend-Admin-App/.env    # kaydet: Ctrl+O, Enter · çık: Ctrl+X
+nano ~/Documents/Project/Atakan/Generator/secrets/varlik360/local/.env    # kaydet: Ctrl+O, Enter · çık: Ctrl+X
 ```
 
 Sonra yerel backend'i yeniden başlat.
@@ -484,5 +484,5 @@ Tek değeri okumak: `ssh root@138.199.239.103 'grep ^ANAHTAR= /var/www/varlik360
 Değiştirdikten sonra Generator'daki kopyayı güncelle:
 
 ```bash
-scp root@138.199.239.103:/var/www/varlik360/.env ~/Documents/Project/Atakan/Generator/secrets/servers/138.199.239.103/varlik360/.env
+scp root@138.199.239.103:/var/www/varlik360/.env ~/Documents/Project/Atakan/Generator/secrets/varlik360/prod-138.199.239.103/.env
 ```

@@ -24,7 +24,7 @@ Swagger her iki ortamda da açık (`Swagger__Enabled=true`). İlk admin `src/Sha
 
 Google ile giriş için Google Cloud'da yetkili JavaScript kaynakları: `https://sharedframe.com`, `https://www.sharedframe.com` ve `https://staging.sharedframe.com`.
 
-Staging web basic auth bilgisi yerel `Generator/secrets/servers/49.13.143.139/sharedframe-staging/basic-auth.txt` dosyasında, sunucudaki şifre hash'i `/etc/nginx/sharedframe-staging.htpasswd` dosyasındadır.
+Staging web basic auth bilgisi yerel `Generator/secrets/sharedframe/staging-49.13.143.139/basic-auth.txt` dosyasında, sunucudaki şifre hash'i `/etc/nginx/sharedframe-staging.htpasswd` dosyasındadır.
 
 ## Stripe webhook
 
@@ -104,7 +104,7 @@ Ortak log katmanı (Generator `docs/backend/logging.md`): istek ve uygulama logu
 
 ## .env — terminalden erişme ve değiştirme
 
-Yerelde dosya `Generator/secrets/SharedFrame/.env`; projedeki `SharedFrame/.env` ona bağlantı, ikisi aynı dosya.
+Yerelde dosya `Generator/secrets/sharedframe/local/.env`; projedeki `SharedFrame/.env` ona bağlantı, ikisi aynı dosya.
 
 Prod (138.199.239.103):
 
@@ -113,7 +113,7 @@ ssh root@138.199.239.103
 nano /opt/sharedframe/.env    # kaydet: Ctrl+O, Enter · çık: Ctrl+X
 cd /opt/sharedframe && docker compose -p sharedframe -f docker-compose.server.yml up -d api worker
 exit
-scp root@138.199.239.103:/opt/sharedframe/.env ~/Documents/Project/Atakan/Generator/secrets/servers/138.199.239.103/sharedframe/.env
+scp root@138.199.239.103:/opt/sharedframe/.env ~/Documents/Project/Atakan/Generator/secrets/sharedframe/prod-138.199.239.103/.env
 ```
 
 Staging (49.13.143.139):
@@ -123,5 +123,5 @@ ssh root@49.13.143.139
 nano /opt/sharedframe-staging/.env    # kaydet: Ctrl+O, Enter · çık: Ctrl+X
 cd /opt/sharedframe-staging && docker compose -p sharedframe-staging -f docker-compose.server.yml -f docker-compose.staging.yml up -d api worker
 exit
-scp root@49.13.143.139:/opt/sharedframe-staging/.env ~/Documents/Project/Atakan/Generator/secrets/servers/49.13.143.139/sharedframe-staging/.env
+scp root@49.13.143.139:/opt/sharedframe-staging/.env ~/Documents/Project/Atakan/Generator/secrets/sharedframe/staging-49.13.143.139/.env
 ```

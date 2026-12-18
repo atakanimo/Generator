@@ -304,10 +304,10 @@ docker exec alpha-mongo mongorestore \
 
 ## .env — terminalden erişme ve değiştirme
 
-Yerelde yalnız e2e test ayarı var: `Generator/secrets/AlphaTerminal/tests/e2e/.env` (projedeki `tests/e2e/.env` ona bağlantı).
+Yerelde yalnız e2e test ayarı var: `Generator/secrets/alphaterminal/local/tests/e2e/.env` (projedeki `tests/e2e/.env` ona bağlantı).
 
 ```bash
-nano ~/Documents/Project/Atakan/Generator/secrets/AlphaTerminal/tests/e2e/.env    # kaydet: Ctrl+O, Enter · çık: Ctrl+X
+nano ~/Documents/Project/Atakan/Generator/secrets/alphaterminal/local/tests/e2e/.env    # kaydet: Ctrl+O, Enter · çık: Ctrl+X
 ```
 
 Sunucuda (api ve jobs `env_file: ../.env` ile okur, yeniden build gerekmez):
@@ -324,5 +324,5 @@ Tek değeri okumak: `ssh root@138.199.239.103 'grep ^ANAHTAR= /var/www/alphaterm
 Değiştirdikten sonra Generator'daki kopyayı güncelle:
 
 ```bash
-scp root@138.199.239.103:/var/www/alphaterminal/.env ~/Documents/Project/Atakan/Generator/secrets/servers/138.199.239.103/alphaterminal/.env
+scp root@138.199.239.103:/var/www/alphaterminal/.env ~/Documents/Project/Atakan/Generator/secrets/alphaterminal/prod-138.199.239.103/.env
 ```

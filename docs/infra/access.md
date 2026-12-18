@@ -55,24 +55,32 @@ Mobil sürüm çıkarılmadıkça (Varlik360'ta `DEPLOY_MOBILE` işaretsiz) hiç
 
 Yalnız bu Mac'te. Klasör `chmod 700`, dosyalar `600`. **Yedeği yok**: Mac kaybolursa gider; ayrıca bir parola yöneticisine ya da şifreli bir yedeğe konmalı.
 
-Projelerdeki dosyaların yerinde bu klasöre işaret eden symlink durur; projeler aynı yoldan okumaya devam eder.
+Proje başına bir klasör; içinde ortam başına alt klasör. `local/` bu Mac'teki geliştirme dosyalarıdır (projede aynı yoldaki symlink buraya bakar); `prod-<IP>` / `staging-<IP>` / `test-<IP>` sunucudaki dosyaların kopyasıdır (sunucu kendi dosyasını kullanır; orada değişince buraya da `scp` ile kopyalanır, komutlar [deploy/](deploy/) belgelerinde).
+
+```
+secrets/
+├── alphaterminal/
+│   ├── local/tests/e2e/.env              ← AlphaTerminal/tests/e2e/.env
+│   └── prod-138.199.239.103/             ← /var/www/alphaterminal/.env, ops/.env
+├── sharedframe/
+│   ├── local/.env, tests/e2e/.env        ← SharedFrame/.env, tests/e2e/.env
+│   ├── prod-138.199.239.103/.env         ← /opt/sharedframe/.env
+│   └── staging-49.13.143.139/            ← /opt/sharedframe-staging/.env, basic-auth.txt
+├── varlik360/
+│   ├── local/.env, serviceAccountKey.json ← Varlik360-Backend-Admin-App/…
+│   └── prod-138.199.239.103/             ← /var/www/varlik360/.env, serviceAccountKey.json, apps/admin/.env
+├── ceyizdefterim/
+│   └── test-49.13.143.139/.env           ← /opt/ceyizdefterim/.env (yerelde .env yok)
+├── apple/                                ← Apple anahtarları (projeler arası ortak)
+└── jenkins/                              ← Jenkins'e girilen anahtarlar
+```
 
 | `secrets/` altında | Projedeki symlink | Ne |
 | --- | --- | --- |
-| `SharedFrame/.env` | `SharedFrame/.env` | Yerel API / worker ayarları |
-| `SharedFrame/tests/e2e/.env` | aynı yol | E2E test hesapları |
-| `Varlik360-Backend-Admin-App/.env` | aynı yol | Yerel backend ayarları |
-| `Varlik360-Backend-Admin-App/serviceAccountKey.json` | aynı yol | Firebase admin anahtarı (sunucudakiyle aynı) |
-| `AlphaTerminal/tests/e2e/.env` | aynı yol | E2E test hesapları |
 | `apple/AuthKey_S9XS58AJBT.p8` | `*/apps/mobile/ios/fastlane/AuthKey_S9XS58AJBT.p8` (Varlik360, CeyizDefterim) | App Store Connect API anahtarı. Fastfile varsayılan olarak buradan okur (`ASC_KEY_PATH` ile değişir); Jenkins aynı Mac'te olduğu için mobil build'ler de buradan alır |
 | `apple/AuthKey_A64SSCF9PK.p8` | — | Sign in with Apple anahtarı (Varlik360, 2026-01-27). Hesap silinince Apple token iptali için (`src/core/auth/apple-token.ts`, App Store kuralı): Varlik360 sunucu ve yerel `.env`'inde `APPLE_TEAM_ID=28FM5GV985`, `APPLE_KEY_ID=A64SSCF9PK`, `APPLE_PRIVATE_KEY` (tek satır, `\n`'li), 2026-12-18 |
 | `apple/SubscriptionKey_H2TDL6Y769.p8` | — | App Store In-App Purchase anahtarı (Varlik360, 2026-01-27). Kodda kullanılmıyor; RevenueCat paneline yüklenir (abonelik doğrulama) |
-| `servers/138.199.239.103/alphaterminal/.env` | — (sunucuda `/var/www/alphaterminal/.env`) | AlphaTerminal prod |
-| `servers/138.199.239.103/varlik360/.env`, `serviceAccountKey.json`, `apps/admin/.env` | — (sunucuda `/var/www/varlik360/`) | Varlik360 prod |
-| `servers/49.13.143.139/sharedframe/.env` | — (sunucuda `/opt/sharedframe/.env`) | SharedFrame prod |
-| `servers/49.13.143.139/ceyizdefterim/.env` | — (sunucuda `/opt/ceyizdefterim/.env`) | CeyizDefterim |
-
-`servers/` sunucudaki dosyaların kopyasıdır (2026-12-18). Sunucu çalışmak için kendi dosyasını kullanır; sunucuda değer değişirse buraya da kopyalanır. Taşımada (Faz 1) yeni sunucuya buradan konur.
+| `jenkins/varlik360-github-write` | — (Jenkins kimlik bilgisi `varlik360-github-write`) | Varlik360 mobil sürüm push anahtarı |
 
 Git'te kalan ama gizli olmayanlar: mobil `.env.dev` / `.env.prod` ve admin `.env.production` (API adresi, Google client ID, RevenueCat public anahtarı; uygulamanın içine gömülür), `google-services.json` / `GoogleService-Info.plist` (Firebase istemci ayarı), `debug.keystore`.
 
