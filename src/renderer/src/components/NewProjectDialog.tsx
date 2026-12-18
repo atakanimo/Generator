@@ -46,7 +46,7 @@ const NewProjectDialog = ({ info, onClose, onCreated }: NewProjectDialogProps) =
   const [withAdmin, setWithAdmin] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [auth, setAuth] = useState<AuthBootstrapOptions>({ modules: [...AUTH_MODULES], admin: { email: '', password: '', name: 'Admin' } });
+  const [auth, setAuth] = useState<AuthBootstrapOptions>({ modules: [...AUTH_MODULES], admin: { email: 'atabeyogluatakan.dev@gmail.com', password: 'Test1234', name: 'Atakan' } });
 
   useEffect(() => {
     if (!info) return;
