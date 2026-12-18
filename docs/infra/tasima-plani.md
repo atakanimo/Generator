@@ -232,7 +232,8 @@ Sunucular harf (A / B) ile değil IP'siyle anılır: `138.199.239.103` (prod), `
 - [x] Kullanılmayan sertifikalar silindi: 138.199.239.103 `grovenhouse.com`; 49.13.143.139 `ceyiz`, `grovenhouse.com`, `sharedframe.com`.
 - [x] Projelerdeki eski adresler (grovenhouse.com) yeni adreslere çevrildi; `partners.grovenhouse.com` e-posta etiketi bilerek kaldı (DB kayıtları).
 - [x] 49.13.143.139'daki eski SharedFrame prod image'ları silindi; deploy sonrası Docker temizliği; UFW `5080` / `5173` silindi.
-- [ ] Geçiş kalıntıları, repolar push edilip ilk Jenkins çalıştırmaları geçince silinir: 138.199.239.103'teki `/var/www/stockexchange` symlink'i (eski Jenkinsfile için) ve `hosts.env`'deki eski `SERVER_A_*` / `SERVER_B_*` takma adları.
+- [x] Geçiş kalıntıları silindi (2026-12-18, Jenkins'te AlphaTerminal #2, Varlik360 #2, CeyizDefterim #1 başarılı): 138.199.239.103'teki `/var/www/stockexchange` symlink'i ve `sites-available/stockexchange`; `hosts.env`'deki eski `SERVER_A_*` / `SERVER_B_*` takma adları.
+- [x] AlphaTerminal prod imajı Python 3.14 (yereldeki gibi); Jenkins testleri prod sunucusunda çok yavaş olduğu için Mac'te geçici Mongo ile çalışır (AlphaTerminal `d8f49e7`).
 - [ ] 2026-12-25'ten sonra (bir hafta sorunsuz geçerse): 49.13.143.139'da eski SharedFrame prod `/opt/sharedframe`, `sharedframe_*` volume'ları, `/root/sharedframe-migration-2026-12-18.dump`.
 - [x] 49.13.143.139'daki kullanılmayan `neosdanismanlik.net` sitesi (`/var/www/neos`, sertifika) silindi (2026-12-18).
 

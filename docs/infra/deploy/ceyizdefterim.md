@@ -12,7 +12,7 @@ Nginx: `/etc/nginx/sites-enabled/ceyiz.conf`, sertifika `/etc/letsencrypt/live/c
 
 ## Yayın
 
-Betik projede: [`CeyizDefterim/scripts/deploy.sh`](../../../../CeyizDefterim/scripts/deploy.sh). Sunucu adresini [`Generator/infra/hosts.env`](../../../infra/hosts.env) (`SERVER_B_HOST`) dosyasından okur; rsync ile kaynağı sunucuya atar, sonra `docker compose -f docker-compose.server.yml` ile build edip açar. `.env` rsync'te hariçtir, sunucudaki dosya kalır.
+Betik projede: [`CeyizDefterim/scripts/deploy.sh`](../../../../CeyizDefterim/scripts/deploy.sh). Sunucu adresini [`Generator/infra/hosts.env`](../../../infra/hosts.env) (`TEST_SERVER_HOST`) dosyasından okur; rsync ile kaynağı sunucuya atar, sonra `docker compose -f docker-compose.server.yml` ile build edip açar. `.env` rsync'te hariçtir, sunucudaki dosya kalır.
 
 ```bash
 cd ~/Documents/Project/Atakan/CeyizDefterim

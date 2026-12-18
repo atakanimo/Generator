@@ -2,7 +2,7 @@
 
 ## Hızlı erişim (VPS)
 
-Sunucu: **138.199.239.103** (`SERVER_A_HOST`, [`Generator/infra/hosts.env`](../../../infra/hosts.env)). IP, donanım ve sunucudaki diğer projeler: [Generator/docs/infra/servers.md](../servers.md). Bu belge yalnız Varlik360'ın deploy adımlarını tutar; Jenkins [`Varlik360-Backend-Admin-App/Jenkinsfile`](../../../../Varlik360-Backend-Admin-App/Jenkinsfile) sunucu adresini `hosts.env`'den okur.
+Sunucu: **138.199.239.103** (`PROD_SERVER_HOST`, [`Generator/infra/hosts.env`](../../../infra/hosts.env)). IP, donanım ve sunucudaki diğer projeler: [Generator/docs/infra/servers.md](../servers.md). Bu belge yalnız Varlik360'ın deploy adımlarını tutar; Jenkins [`Varlik360-Backend-Admin-App/Jenkinsfile`](../../../../Varlik360-Backend-Admin-App/Jenkinsfile) sunucu adresini `hosts.env`'den okur.
 
 
 |                  |                            |

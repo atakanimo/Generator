@@ -31,7 +31,7 @@ Son kontrol: 2026-12-18, SSH ile.
 | Varlik360 backend + admin | `/var/www/varlik360` | PM2 `varlik360` (node, `:3000`), admin `apps/admin/dist`. DB MongoDB Atlas'ta, sunucuda değil | `egelifesciences.com`, `www`, `admin` |
 | SharedFrame (prod) | `/opt/sharedframe` | Docker compose (`-p sharedframe`): `db` (`127.0.0.1:5432`, postgres 16), `api` (`127.0.0.1:5080`), `worker`, `web` (`127.0.0.1:3001`), `admin` (`127.0.0.1:5173`). Mailpit yok (gerçek SMTP) | `sharedframe.com`, `www`, `api`, `admin` |
 
-Deploy: yerel Jenkins → `Generator/infra/hosts.env` (`SERVER_A_HOST`) → AlphaTerminal / Varlik360 `git pull/reset` + build; SharedFrame `DEPLOY_ENV=prod scripts/deploy.sh`.
+Deploy: yerel Jenkins → `Generator/infra/hosts.env` (`PROD_SERVER_HOST`) → AlphaTerminal / Varlik360 `git pull/reset` + build; SharedFrame `DEPLOY_ENV=prod scripts/deploy.sh`.
 
 Bellek (2026-12-18 canlı ölçüm; parantez içi compose limiti):
 
@@ -60,7 +60,7 @@ Disk (2026-12-18, `docker builder prune` sonrası): Docker image 10.3 GB, volume
 
 Eski `/opt/sharedframe` prod stack durduruldu (`sharedframe-migration-2026-12-18.dump` yedeği `/root/` altında saklanıyor); kalıntı PM2 `varlik360` süreci kaldırıldı.
 
-Deploy: yerel Jenkins / betik → `Generator/infra/hosts.env` (`SERVER_B_HOST`) → `scripts/deploy.sh` → rsync + `docker compose`. Container'lar `127.0.0.1`'e bağlı, dışarıya yalnız nginx açık.
+Deploy: yerel Jenkins / betik → `Generator/infra/hosts.env` (`TEST_SERVER_HOST`) → `scripts/deploy.sh` → rsync + `docker compose`. Container'lar `127.0.0.1`'e bağlı, dışarıya yalnız nginx açık.
 
 Bellek (2026-12-18 canlı ölçüm; parantez içi compose limiti):
 

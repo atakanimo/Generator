@@ -88,15 +88,15 @@ Git geçmişinde kalanlar: `serviceAccountKey.json` (Varlik360), `AuthKey_S9XS58
 
 ## Deploy betiklerindeki sunucu adresleri (`Generator/infra/hosts.env`)
 
-Tüm projeler sunucu adreslerini tek kaynaktan — [`Generator/infra/hosts.env`](../../infra/hosts.env) (`SERVER_A_HOST`, `SERVER_B_HOST`) — okur (`HOSTS_ENV_FILE` ile override edilebilir):
+Tüm projeler sunucu adreslerini tek kaynaktan — [`Generator/infra/hosts.env`](../../infra/hosts.env) (`PROD_SERVER_HOST`, `TEST_SERVER_HOST`) — okur (`HOSTS_ENV_FILE` ile override edilebilir):
 
 | Dosya | Okunan değişken |
 | --- | --- |
-| `AlphaTerminal/Jenkinsfile` | `SERVER_A_HOST` (`stage('Sunucu')`) |
-| `Varlik360-Backend-Admin-App/Jenkinsfile` | `SERVER_A_HOST` (`stage('Sunucu')`) |
-| `SharedFrame/scripts/deploy.sh` | `SERVER_A_HOST` (`prod`) / `SERVER_B_HOST` (`staging`) |
-| `SharedFrame/scripts/staging-tunnel.sh` | `SERVER_B_HOST` |
-| `CeyizDefterim/scripts/deploy.sh` | `SERVER_B_HOST` |
+| `AlphaTerminal/Jenkinsfile` | `PROD_SERVER_HOST` (`stage('Sunucu')`) |
+| `Varlik360-Backend-Admin-App/Jenkinsfile` | `PROD_SERVER_HOST` (`stage('Sunucu')`) |
+| `SharedFrame/scripts/deploy.sh` | `PROD_SERVER_HOST` (`prod`) / `TEST_SERVER_HOST` (`staging`) |
+| `SharedFrame/scripts/staging-tunnel.sh` | `TEST_SERVER_HOST` |
+| `CeyizDefterim/scripts/deploy.sh` | `TEST_SERVER_HOST` |
 
 Apple `.p8` dosyaları Apple'dan yalnız bir kez indirilir; asılları iCloud'da (`AtakanDosyalar/Apps/Varlik360/`) yedek olarak durur, `Generator/secrets/apple/` çalışma kopyasıdır.
 
