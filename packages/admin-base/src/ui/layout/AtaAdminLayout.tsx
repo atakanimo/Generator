@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
 import {
   AppBar,
   Avatar,
@@ -10,6 +10,7 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
+  ListSubheader,
   Menu,
   MenuItem,
   Toolbar,
@@ -32,6 +33,8 @@ export interface AtaAdminNavItem {
   icon: ComponentType<{ fontSize?: 'small' }>;
   /** NavLink `end`: yalnız tam eşleşmede aktif. */
   end?: boolean;
+  /** Menü grubunun başlığı; bir önceki öğeninkinden farklıysa üstüne yazılır. Aynı grubun öğeleri art arda verilir. */
+  group?: string;
 }
 
 export interface AtaAdminLayoutProps {
@@ -205,37 +208,43 @@ export function AtaAdminLayout(props: AtaAdminLayoutProps) {
           ) : null}
 
           <List disablePadding sx={{ flex: 1, overflowY: 'auto', py: 1 }}>
-            {navItems.map(item => {
+            {navItems.map((item, index) => {
               const Icon = item.icon;
               return (
-                <ListItemButton
-                  key={item.id ?? item.path}
-                  component={NavLink}
-                  to={item.path}
-                  end={item.end}
-                  // Dar ekranda drawer sayfayı kaplar: gezinince kapat
-                  onClick={() => (isMobile ? setDrawerOpen(false) : undefined)}
-                  sx={{
-                    mx: 1,
-                    mb: 0.25,
-                    borderRadius: 1,
-                    py: 1.25,
-                    '&.active': {
-                      bgcolor: 'primary.main',
-                      color: 'primary.contrastText',
-                      '&:hover': { bgcolor: 'primary.dark' },
-                      '& .MuiListItemIcon-root': { color: 'primary.contrastText' }
-                    }
-                  }}
-                >
-                  <ListItemIcon sx={{ minWidth: 40 }}>
-                    <Icon fontSize='small' />
-                  </ListItemIcon>
-                  <ListItemText
-                    primary={item.label}
-                    slotProps={{ primary: { sx: { fontSize: '1rem', fontWeight: 500, whiteSpace: 'normal', wordBreak: 'break-word' } } }}
-                  />
-                </ListItemButton>
+                <Fragment key={item.id ?? item.path}>
+                  {item.group && item.group !== navItems[index - 1]?.group ? (
+                    <ListSubheader disableSticky sx={{ mt: index ? 1.5 : 0, px: 3, bgcolor: 'transparent', fontSize: '0.75rem', fontWeight: 700, lineHeight: 2.5 }}>
+                      {item.group}
+                    </ListSubheader>
+                  ) : null}
+                  <ListItemButton
+                    component={NavLink}
+                    to={item.path}
+                    end={item.end}
+                    // Dar ekranda drawer sayfayı kaplar: gezinince kapat
+                    onClick={() => (isMobile ? setDrawerOpen(false) : undefined)}
+                    sx={{
+                      mx: 1,
+                      mb: 0.25,
+                      borderRadius: 1,
+                      py: 1.25,
+                      '&.active': {
+                        bgcolor: 'primary.main',
+                        color: 'primary.contrastText',
+                        '&:hover': { bgcolor: 'primary.dark' },
+                        '& .MuiListItemIcon-root': { color: 'primary.contrastText' }
+                      }
+                    }}
+                  >
+                    <ListItemIcon sx={{ minWidth: 40 }}>
+                      <Icon fontSize='small' />
+                    </ListItemIcon>
+                    <ListItemText
+                      primary={item.label}
+                      slotProps={{ primary: { sx: { fontSize: '1rem', fontWeight: 500, whiteSpace: 'normal', wordBreak: 'break-word' } } }}
+                    />
+                  </ListItemButton>
+                </Fragment>
               );
             })}
           </List>
