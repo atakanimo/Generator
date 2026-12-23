@@ -72,6 +72,7 @@ interface IApiResponse<T> {
 - Model başına yalnızca seçilen işlemler açılır (`api.normalOperations`). Tam CRUD varsayılan değildir.
 - Yazma işlemleri (`create` / `update` / `delete`) yalnızca ownership'i olan modellerde açılır; kayıtlar auth kullanıcısına göre kapsanır.
 - `hidden` alanlar **hiçbir** cevapta (admin dahil) dönmez.
+- Liste filtreleri (karar 2026-12-22): `id`, `createdAt` / `updatedAt` ve `resolveNormalApi().filterFields` (`filter.searchable: true`, `hidden` değil, owner değil); admin filtresi olup bu listede olmayan bir anahtar (ör. owner alanı `userId`, `searchable` işaretsiz alan) `filters` strict kuralıyla 400 döner.
 
 ## 3. Liste isteği
 
@@ -88,6 +89,7 @@ type PaginatedList<T> = { items: T[]; total: number; hasMore: boolean; currentPa
 
 - Filtreler yalnızca `filters` içinden okunur. Kökteki alan filtre değildir.
 - Body ve `filters` **strict**: bilinmeyen anahtar → 400.
+- `limit` (karar 2026-12-22): 100'ü aşarsa 100 kullanılır ve `currentLimit` 100 döner; yoksa ya da 1'den küçükse varsayılan 50 kullanılır (üç stack aynı, 400 yok).
 - Varsayılan sıralama: `createdAt desc, id desc` (BE'de hook ile değiştirilebilir).
 - **Null sırası (karar 2026-10-26):** `null` en küçük değer sayılır: `asc`'de başta, `desc`'te sonda. MongoDB, Express ve SQL Server böyle sıralar; .NET PostgreSQL'de sıralamaya önce "null mı" anahtarı eklenir (`QueryableExtensions.ExplicitNullOrder`). Bilinen fark: SQL Server `uniqueidentifier`'ı son 6 bayta göre sıralar, `sortBy: id` orada oluşturma sırası vermez.
 - **409 alan adı (karar 2026-10-26):** unique çakışmasında (servis ön kontrolü ya da yarışta veritabanı) mesajdaki alan JSON alan adıdır. İlişkisel .NET'te unique index adı `ux_<tablo>__<jsonAlan>` (`HasDatabaseName`), sınıflandırıcı alanı ondan alır; MongoDB index adı zaten `<jsonAlan>_1`.
@@ -132,7 +134,7 @@ type PaginatedList<T> = { items: T[]; total: number; hasMore: boolean; currentPa
 
 - create: `readonly` ve `hiddenFromCreate` dışındaki model alanları, strict. update: kısmi, strict; `readonly` / `hiddenFromUpdate` alanlar kabul edilmez. Her stack'te aynı (2026-10-21).
 - `reference` alanlar yalnızca id alır, populate edilmiş obje almaz.
-- Ownership alanı (`userId` benzeri): normal API auth'tan alır, body ve filtreden atar; admin API body ve filtrede kabul eder.
+- Ownership alanı (`userId` benzeri): normal API auth'tan alır, body ve filtreden atar; admin API body ve filtrede kabul eder. Normal API'de owner alanı filtrede yoktur; gönderilirse `filters` strict kuralıyla 400 (karar 2026-12-22).
 - `adminOnly` alanlar normal create / update şemasında yoktur; admin şemasında vardır.
 - `detailOnly` alanlar (ör. rapor analizi) liste sayfasında okunmaz: liste satırında `null`, getOne'da değer. Admin config: tabloda kolon yok (detay gösterir).
 - `computed` alanlar (ör. canlı fiyat, başka koleksiyondan gelen sektör) saklanmaz: hiçbir stack'in saklama katmanında yok, hiçbir gövdede yok, filtre ve `sortBy` reddeder (400; Express'te `sortBy` allow-list'i henüz yok), satırda opsiyonel ve hook doldurur (`map_rows` / `mapRows` / `MapRows`; list, getOne, export). Admin config: `readonly`, `sortable: false`, filtre yok.
@@ -154,7 +156,7 @@ type PaginatedList<T> = { items: T[]; total: number; hasMore: boolean; currentPa
 ## 7. FE HTTP katmanı: host interceptor görevleri
 
 Axios interceptor **host** projededir, pakette değil. Admin, web ve mobil için ortak `api.ts`'ler ve tek `LocalResponse`
-tipi: host kuralı `src/generator-assets/cursor-rules/frontend.common.mdc` "HTTP katmanı", üretim [frontend/client-data-layer.md](frontend/client-data-layer.md#http-katmanı-client-http). Paketin beklediği:
+tipi: host kuralı `src/generator-assets/rules/frontend.common.md` "HTTP katmanı", üretim [frontend/client-data-layer.md](frontend/client-data-layer.md#http-katmanı-client-http). Paketin beklediği:
 
 1. Başarı → `LocalResponse` ile resolve (`data` = zarfın `data`'sı).
 2. Hata → `LocalResponse` ile reject (`errorData` dolu).

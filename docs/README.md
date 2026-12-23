@@ -36,6 +36,6 @@ Model dosyası → Parser (stack'e özel) → NormalizedModel v2 → manifest v3
 
 ## Kurallar
 
-- Generator'ın kendi AI kuralları `.cursor/rules/*.mdc` altındadır; her kural ilgili dokümana bağlanır.
-- Host projelerin (SharedFrame, AlphaTerminal, Varlik360, CeyizDefterim) kuralları ortaktır: kaynak `src/generator-assets/cursor-rules/` (`AtaProjectCommon`, `general`, `backend`, `frontend.common`, `frontend.admin`, `frontend.web`, `frontend.mobile`). Proje için ortak kural bu dosyalardadır, `docs/`'ta tekrarlanmaz.
-- Dağıtım: `node scripts/rules-sync.mjs [host…]` önizler, `--apply` yazar; host verilmezse dört proje ve Generator'ın kendi `AtaProjectCommon` / `frontend.admin` kopyası. Host'a uygulamalarına göre dosya gider. Her dosyanın sonunda `## Bu projeye özel` ve `rules-sync` işareti vardır: işaretin üstü kaynaktan yazılır, altı projenindir.
+- Generator'ın kendi AI kuralları `.agents/rules/*.md` altındadır (`.claude/rules` aynı klasöre symlink'tir: Antigravity ilkini, Claude ikincisini okur); her kural ilgili dokümana bağlanır.
+- Host projelerin (SharedFrame, AlphaTerminal, Varlik360, CeyizDefterim, KombinApp) kuralları ortaktır: kaynak `src/generator-assets/rules/` (`AtaProjectCommon`, `general`, `backend`, `frontend.common`, `frontend.admin`, `frontend.web`, `frontend.mobile`). Proje için ortak kural bu dosyalardadır, `docs/`'ta tekrarlanmaz.
+- Dağıtım: `node scripts/rules-sync.mjs [host…]` önizler, `--apply` yazar; host verilmezse beş proje ve Generator'ın kendi `AtaProjectCommon` / `frontend.admin` kopyası. Host'a uygulamalarına göre dosya gider. Her dosyanın sonunda `## Bu projeye özel` ve `rules-sync` işareti vardır: işaretin üstü kaynaktan yazılır, altı projenindir.

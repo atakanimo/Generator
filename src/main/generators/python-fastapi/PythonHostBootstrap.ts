@@ -17,6 +17,8 @@ export interface PythonRegistryModule {
   /** Entity name: the module's user-owned repository class is `<entity>Repository`. */
   entity: string;
   hasAdmin: boolean;
+  /** Has normal API operations: `router_generated.py` is listed before the admin router. */
+  hasNormal?: boolean;
 }
 
 export interface PythonBootstrapResult {
@@ -40,13 +42,28 @@ export function bootstrapPythonHost(root: string, pkg: string): PythonBootstrapR
 }
 
 export function renderRoutersRegistry(pkg: string, modules: PythonRegistryModule[]): string {
-  const admin = modules.filter((m) => m.hasAdmin).map((m) => m.folder).sort();
-  // One statement per module (ruff isort keeps aliased imports apart), wrapped only when longer than the line.
-  const imports = admin.map((folder) => `${fromImport(`${pkg}.modules.${folder}.admin_router_generated`, [`router as ${folder}_admin_router`])}\n`);
-  const list = admin.length ? `[\n${admin.map((folder) => `    ${folder}_admin_router,\n`).join('')}]` : '[]';
+  // Per module as in .NET's `MapEndpoints()`: the normal router (`router_generated.py`), then the admin router. The list
+  // keeps its historical name `ADMIN_CRUD_ROUTERS`, so a host's `api/main.py` mounts the normal routers unchanged.
+  const sorted = [...modules].filter((m) => m.hasAdmin || m.hasNormal).sort((a, b) => (a.folder < b.folder ? -1 : a.folder > b.folder ? 1 : 0));
+  const entries = sorted.flatMap((m) => [
+    ...(m.hasNormal ? [{ module: `${pkg}.modules.${m.folder}.router_generated`, alias: `${m.folder}_router` }] : []),
+    ...(m.hasAdmin ? [{ module: `${pkg}.modules.${m.folder}.admin_router_generated`, alias: `${m.folder}_admin_router` }] : [])
+  ]);
+  // One statement per module (ruff isort keeps aliased imports apart, sorted by module), wrapped only when longer than the line.
+  const byModule = [...entries].sort((a, b) => {
+    const la = a.module.toLowerCase();
+    const lb = b.module.toLowerCase();
+    return la < lb ? -1 : la > lb ? 1 : 0;
+  });
+  const imports = byModule.map((e) => `${fromImport(e.module, [`router as ${e.alias}`])}\n`);
+  const list = entries.length ? `[\n${entries.map((e) => `    ${e.alias},\n`).join('')}]` : '[]';
+  // Docstring unchanged while no module has a normal API (existing hosts keep a byte-identical registry).
+  const doc = modules.some((m) => m.hasNormal)
+    ? '"""Üretilen router\'lar (modül başına normal API, sonra admin CRUD); `api/main.py` `API_PREFIX` altında bağlar."""\n'
+    : '"""Üretilen admin CRUD router\'ları; `api/main.py` `API_PREFIX` altında bağlar."""\n';
   return [
     `${PYTHON_GENERATED_HEADER}\n`,
-    '"""Üretilen admin CRUD router\'ları; `api/main.py` `API_PREFIX` altında bağlar."""\n',
+    doc,
     '\n',
     'from __future__ import annotations\n',
     '\n',

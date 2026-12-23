@@ -6,7 +6,7 @@ export { createModel } from '../../src/main/ipc/modelCreator.ts';
 export { loadModelForEditor } from '../../src/main/ipc/modelEditor.ts';
 export { generateBackend } from '../../src/main/ipc/backendGenerator.ts';
 export { findAdminMountPath, findNormalMountPath, parseBaseUrlFromBackend } from '../../src/main/utils/backendAppFile.ts';
-export { readWorkspaceManifest } from '../../src/main/utils/manifestSnapshot.ts';
+export { readWorkspaceManifest, reconcileModelFromDisk, recordWorkspaceManifestUpsert, toProjectRelativePath } from '../../src/main/utils/manifestSnapshot.ts';
 // Stack info (single definition behind the buttons' popover) and the other two bootstraps for its tree check.
 export { NEW_PROJECT_STACKS, stackTreePaths } from '../../src/shared/backendStacks.ts';
 export { bootstrapDotnetProject } from '../../src/main/ipc/dotnetBackend.ts';

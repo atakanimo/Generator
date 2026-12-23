@@ -1,0 +1,239 @@
+"""{{entity}} normal API testi (Generator, K: ilk generate'te yazılır, sonra sizindir; model değişince yeniden yazılmaz).
+
+Üretilen normal uçları (`router_generated.py`, api-contract §2 "Normal API") in-process istemciyle ve gerçek test
+Mongo'suyla dener: açık / kapalı işlemler, auth, ownership kapsamı (başkasının kaydı 404), normal gövdede ownership /
+`adminOnly` alanı 400, ownership filtresi 400, strict gövde, `hidden` alanlar yok, `detailOnly` listede `None`,
+yazmalarda `uiMessage`.
+Kayıtlar servisle (admin gövdesi) eklenir; `hooks.py` / `service.py`'ye iş kuralı ekledikçe burayı güncelleyin.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from bson import ObjectId
+
+from {{pkg}}.core.db import get_db
+from {{pkg}}.modules.{{folder}}.schemas_generated import {{entity}}Create
+from {{pkg}}.modules.{{folder}}.service import build_{{folder}}_service
+
+{{#if test.skipReason}}
+{{{test.skipStatement}}}
+
+{{/if}}
+BASE = "/api/v1/{{route}}"
+{{{test.refTargets}}}
+{{{test.hidden}}}
+# Listede okunmayan alanlar (`access.detailOnly`): liste satırında `None`, getOne'da değer.
+DETAIL_ONLY: tuple[str, ...] = {{{detailOnlyTuple}}}
+# Normal gövdenin reddettiği alanlar (ownership alanı auth'tan gelir, `adminOnly` yalnız admin'de): 400.
+{{{normal.test.rejectedCreate}}}
+{{{normal.test.rejectedUpdate}}}
+USER_A = "65f0000000000000000000b1"
+USER_B = "65f0000000000000000000b2"
+
+
+@pytest.fixture
+async def refs(mock_db) -> dict[str, list[str]]:
+    """Her reference alanı için iki hedef id; hedef bu host'ta üretiliyorsa dokümanı eklenir."""
+    out: dict[str, list[str]] = {}
+    for field, target in REF_TARGETS.items():
+        ids = [ObjectId(), ObjectId()]
+        if target is not None:
+            collection, unique = target
+            await mock_db[collection].insert_many(
+                [{"_id": i, **dict.fromkeys(unique, f"ref-{i}")} for i in ids]
+            )
+        out[field] = [str(i) for i in ids]
+    return out
+
+
+def body(i: int, refs: dict[str, list[str]]) -> dict[str, Any]:
+    """Admin create gövdesinin bütün alanları; `i` (0 / 1) unique alanları ayırır."""
+    if i == 0:
+{{{test.body0}}}
+{{{test.body1}}}
+
+
+def auth(user: str, make_token) -> dict[str, str]:
+    """`user` adına token (`make_token` `users` kaydını da yazar)."""
+    return {"Authorization": f"Bearer {make_token(user)}"}
+
+
+def error(resp: Any, status: int) -> None:
+    assert resp.status_code == status, resp.text
+    payload = resp.json()
+    assert payload["isSuccess"] is False and payload["data"] is None
+    assert payload["errorData"]["code"] == status
+
+
+{{#if normal.test.ownerField}}
+async def seed(i: int, refs: dict[str, list[str]], owner: str) -> dict[str, Any]:
+    """Kayıt servisle eklenir (admin gövdesi); sahibi `owner`."""
+    data = {**body(i, refs), "{{normal.test.ownerField}}": owner}
+{{else}}
+async def seed(i: int, refs: dict[str, list[str]]) -> dict[str, Any]:
+    """Kayıt servisle eklenir (admin gövdesi)."""
+    data = body(i, refs)
+{{/if}}
+    row = await build_{{folder}}_service(get_db()).create({{entity}}Create.model_validate(data))
+    return row.model_dump(mode="json")
+
+
+async def records(make_token, refs) -> tuple[dict[str, str], dict[str, Any], dict[str, Any]]:
+{{#if normal.test.ownerField}}
+    """A'nın başlığı, A'nın kaydı, B'nin kaydı."""
+{{else if normal.test.self}}
+    """A'nın başlığı, A'nın kaydı (`self`: kayıt kullanıcının kendisi), başka bir kayıt."""
+{{else}}
+    """İsteğin başlığı ve iki kayıt (ownership yok: herkes hepsini görür)."""
+{{/if}}
+{{#unless test.twoRecords}}
+    pytest.skip("body(0) / body(1) unique alanlarda aynı: iki kayıt için örnekleri ayırın.")
+{{/unless}}
+{{#if normal.test.ownerField}}
+    headers = auth(USER_A, make_token)
+    auth(USER_B, make_token)  # B'nin `users` kaydı (reference kontrolü)
+    return headers, await seed(0, refs, USER_A), await seed(1, refs, USER_B)
+{{else if normal.test.self}}
+    mine, other = await seed(0, refs), await seed(1, refs)
+    return auth(mine["id"], make_token), mine, other
+{{else if normal.requiresAuth}}
+    return auth(USER_A, make_token), await seed(0, refs), await seed(1, refs)
+{{else}}
+    return {}, await seed(0, refs), await seed(1, refs)
+{{/if}}
+{{#if normal.test.anyClosed}}
+
+
+async def test_closed_operations(client, make_token) -> None:
+    h = auth(USER_A, make_token)
+{{#unless normal.ops.list}}
+    assert (await client.post(f"{BASE}/get-all", json={}, headers=h)).status_code in (404, 405)
+{{/unless}}
+{{#unless normal.ops.getOne}}
+    assert (await client.get(f"{BASE}/{ObjectId()}", headers=h)).status_code in (404, 405)
+{{/unless}}
+{{#unless normal.ops.create}}
+    assert (await client.post(f"{BASE}/create", json={}, headers=h)).status_code in (404, 405)
+{{/unless}}
+{{#unless normal.ops.update}}
+    assert (await client.post(f"{BASE}/update/{ObjectId()}", json={}, headers=h)).status_code in (404, 405)
+{{/unless}}
+{{#unless normal.ops.delete}}
+    assert (await client.delete(f"{BASE}/{ObjectId()}", headers=h)).status_code in (404, 405)
+{{/unless}}
+{{/if}}
+{{#if normal.requiresAuth}}
+
+
+async def test_requires_auth(client) -> None:
+{{#if normal.ops.list}}
+    error(await client.post(f"{BASE}/get-all", json={}), 401)
+{{/if}}
+{{#if normal.ops.getOne}}
+    error(await client.get(f"{BASE}/{ObjectId()}"), 401)
+{{/if}}
+{{#if normal.ops.create}}
+    error(await client.post(f"{BASE}/create", json={}), 401)
+{{/if}}
+{{#if normal.ops.update}}
+    error(await client.post(f"{BASE}/update/{ObjectId()}", json={}), 401)
+{{/if}}
+{{#if normal.ops.delete}}
+    error(await client.delete(f"{BASE}/{ObjectId()}"), 401)
+{{/if}}
+{{/if}}
+{{#if normal.ops.list}}
+
+
+async def test_list(client, make_token, refs) -> None:
+    h, mine, {{#if normal.scope}}_{{else}}other{{/if}} = await records(make_token, refs)
+    resp = await client.post(f"{BASE}/get-all", json={}, headers=h)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["isSuccess"] is True
+    items = {row["id"]: row for row in resp.json()["data"]["items"]}
+{{#if normal.scope}}
+    assert set(items) == {mine["id"]}  # yalnız auth kullanıcısının kaydı
+{{else}}
+    assert set(items) == {mine["id"], other["id"]}
+{{/if}}
+    row = items[mine["id"]]
+    assert not set(HIDDEN) & set(row)
+    assert all(row[k] is None for k in DETAIL_ONLY)
+    error(await client.post(f"{BASE}/get-all", json={"unknown": 1}, headers=h), 400)
+    error(await client.post(f"{BASE}/get-all", json={"filters": {"unknown": 1}}, headers=h), 400)
+{{#if normal.test.ownerField}}
+    owner_filter = {"filters": {"{{normal.test.ownerField}}": USER_A}}
+    error(await client.post(f"{BASE}/get-all", json=owner_filter, headers=h), 400)
+{{/if}}
+{{/if}}
+{{#if normal.ops.getOne}}
+
+
+async def test_get_one(client, make_token, refs) -> None:
+    h, mine, other = await records(make_token, refs)
+    resp = await client.get(f"{BASE}/{mine['id']}", headers=h)
+    assert resp.status_code == 200, resp.text
+    row = resp.json()["data"]
+    assert row["id"] == mine["id"]
+    assert not set(HIDDEN) & set(row)
+    assert all(row[k] == mine[k] for k in DETAIL_ONLY)
+{{#if normal.scope}}
+    error(await client.get(f"{BASE}/{other['id']}", headers=h), 404)  # başkasının kaydı: 404 (403 değil)
+{{else}}
+    assert (await client.get(f"{BASE}/{other['id']}", headers=h)).status_code == 200
+{{/if}}
+    error(await client.get(f"{BASE}/{ObjectId()}", headers=h), 404)
+{{/if}}
+{{#if normal.ops.create}}
+
+
+async def test_create(client, make_token, refs) -> None:
+    h = auth(USER_A, make_token)
+    sent = {k: v for k, v in body(0, refs).items() if k not in REJECTED_CREATE}
+    for field in REJECTED_CREATE:
+        bad = {**sent, field: body(1, refs).get(field)}
+        error(await client.post(f"{BASE}/create", json=bad, headers=h), 400)
+    error(await client.post(f"{BASE}/create", json={**sent, "unknown": 1}, headers=h), 400)
+    resp = await client.post(f"{BASE}/create", json=sent, headers={**h, "Accept-Language": "tr"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["uiMessage"] == "Kayıt oluşturuldu."
+    row = resp.json()["data"]
+    assert not set(HIDDEN) & set(row)
+{{#if normal.test.ownerField}}
+    assert row["{{normal.test.ownerField}}"] == USER_A  # sahip auth'tan
+{{/if}}
+{{/if}}
+{{#if normal.ops.update}}
+
+
+async def test_update(client, make_token, refs) -> None:
+    h, mine, {{#if normal.scope}}other{{else}}_{{/if}} = await records(make_token, refs)
+    url = f"{BASE}/update/{mine['id']}"
+    for field in REJECTED_UPDATE:
+        error(await client.post(url, json={field: body(1, refs).get(field)}, headers=h), 400)
+    error(await client.post(url, json={"unknown": 1}, headers=h), 400)
+    resp = await client.post(url, json={}, headers={**h, "Accept-Language": "tr"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["id"] == mine["id"] and resp.json()["uiMessage"] == "Kayıt güncellendi."
+{{#if normal.scope}}
+    error(await client.post(f"{BASE}/update/{other['id']}", json={}, headers=h), 404)
+{{/if}}
+{{/if}}
+{{#if normal.ops.delete}}
+
+
+async def test_delete(client, make_token, refs) -> None:
+    h, mine, {{#if normal.scope}}other{{else}}_{{/if}} = await records(make_token, refs)
+{{#if normal.scope}}
+    error(await client.delete(f"{BASE}/{other['id']}", headers=h), 404)
+{{/if}}
+    resp = await client.delete(f"{BASE}/{mine['id']}", headers={**h, "Accept-Language": "tr"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"] is None and resp.json()["uiMessage"] == "Kayıt silindi."
+{{#if normal.ops.getOne}}
+    error(await client.get(f"{BASE}/{mine['id']}", headers=h), 404)
+{{/if}}
+{{/if}}

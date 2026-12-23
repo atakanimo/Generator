@@ -18,9 +18,22 @@ public static partial class {{className}}
         MapCustom(group);
 {{#if ops.list}}
 
+{{#if listFilters}}
+        group.MapPost("/get-all", async (ListBody<{{listFilters}}>? body, {{iface}} service, CancellationToken ct) =>
+                (await service.ListAsync(new ListBody<{{entity}}Filters>
+                {
+                    Filters = body?.Filters?.ToFilters(),
+                    Page = body?.Page,
+                    Limit = body?.Limit,
+                    SortBy = body?.SortBy,
+                    SortOrder = body?.SortOrder
+                }, ct)).ToHttp())
+            .AddEndpointFilter<ValidationFilter<ListBody<{{listFilters}}>>>();
+{{else}}
         group.MapPost("/get-all", async (ListBody<{{entity}}Filters>? body, {{iface}} service, CancellationToken ct) =>
                 (await service.ListAsync(body ?? new(), ct)).ToHttp())
             .AddEndpointFilter<ValidationFilter<ListBody<{{entity}}Filters>>>();
+{{/if}}
 {{/if}}
 {{#if ops.export}}
 

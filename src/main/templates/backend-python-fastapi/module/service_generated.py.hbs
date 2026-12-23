@@ -49,6 +49,9 @@ if TYPE_CHECKING:
 {{#each service.exportBlock}}
 {{{this}}}
 {{/each}}
+{{#each normal.serviceLines}}
+{{{this}}}
+{{/each}}
 
 {{{service.mapCreateDef}}}
 {{#if service.mapCreateAfter.length}}

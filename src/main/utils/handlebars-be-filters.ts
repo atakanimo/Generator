@@ -2,7 +2,7 @@ import Handlebars from 'handlebars';
 
 /**
  * BE `filters.hbs` query blocks (plan 5 P4 #20) — the per-`filterType` chain lives here, not in the template
- * (`.cursor/rules/handlebars-templates.mdc`). Contract §3: list filters arrive nested under `filters`;
+ * (`.agents/rules/handlebars-templates.md`). Contract §3: list filters arrive nested under `filters`;
  * `id` is built into the template (→ `_id`), so fields named `_id` / `id` are skipped here.
  */
 

@@ -78,6 +78,7 @@ function moduleFiles(root: string, ctx: DotnetModuleContext): WrittenFile[] {
       create: ctx.normal.create.name,
       update: ctx.normal.update.name,
       ops: ctx.ops,
+      listFilters: ctx.normalFilters?.name,
       summary: `Normal (mobil) API: <c>${ctx.route}</c>. normalOperations: ${ctx.normalOperations.join(', ') || '(yok)'}.`
     }
   ];
@@ -93,6 +94,7 @@ function moduleFiles(root: string, ctx: DotnetModuleContext): WrittenFile[] {
       create: ctx.admin.create.name,
       update: ctx.admin.update.name,
       ops: ctx.adminOps,
+      listFilters: undefined,
       summary: `Admin API: <c>${ctx.route}/admin</c>. Admin policy.`
     }
   ];

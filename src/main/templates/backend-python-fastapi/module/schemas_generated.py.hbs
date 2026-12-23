@@ -66,3 +66,22 @@ class {{entity}}Filters(BaseModel):
 
 
 {{entity}}ListBody = ListBody[{{entity}}Filters]
+{{#each normal.schemaClasses}}
+
+
+class {{name}}(BaseModel):
+    """{{{doc}}}"""
+
+    model_config = ConfigDict(extra="forbid")
+{{#if lines.length}}
+
+{{#each lines}}
+    {{{this}}}
+{{/each}}
+{{/if}}
+{{/each}}
+{{#if normal.listBodyAlias}}
+
+
+{{{normal.listBodyAlias}}}
+{{/if}}

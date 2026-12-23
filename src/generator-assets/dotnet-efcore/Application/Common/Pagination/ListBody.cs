@@ -25,4 +25,8 @@ public static class ListDefaults
     public const int Page = 1;
     public const int Limit = 50;
     public const int MaxLimit = 100;
+
+    /// <summary>api-contract §3: yoksa ya da 1'den küçükse varsayılan (50); 100'ü aşarsa 100 (Express / Python ile aynı).</summary>
+    public static int ClampLimit(int? limit) =>
+        limit is null or < 1 ? Limit : Math.Min(limit.Value, MaxLimit);
 }

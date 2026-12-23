@@ -2,7 +2,7 @@
 
 > Durum (2026-11-09): uygulandı. "Yeni … projesi" Express / .NET / Python host'unu auth ile kurar; SharedFrame, AlphaTerminal, Varlik360 ve CeyizDefterim bu katmanda (commit yok).
 
-Üç BE stack'i aynı uçları, aynı cevap şeklini ve aynı güvenlik kurallarını üretir. Kurallar özeti: [`.cursor/rules/auth.mdc`](../../.cursor/rules/auth.mdc). Tek tanım: [`src/shared/authModules.ts`](../../src/shared/authModules.ts) (modüller, uçlar, env anahtarları, `Users` modeli, kilitli alanlar).
+Üç BE stack'i aynı uçları, aynı cevap şeklini ve aynı güvenlik kurallarını üretir. Kurallar özeti: [`.agents/rules/auth.md`](../../.agents/rules/auth.md). Tek tanım: [`src/shared/authModules.ts`](../../src/shared/authModules.ts) (modüller, uçlar, env anahtarları, `Users` modeli, kilitli alanlar).
 
 ## Kapsam
 
@@ -168,7 +168,7 @@ Paketler: Express `bcryptjs`, `jose` (Google / Apple), `nodemailer` (mail modül
 
 ## İstemciler
 
-Admin, web ve mobil aynı auth katmanını kullanır: G dosyalar K eşlerini içine alır, projede import'lar hep `.generated`'dan. Host kuralı (dosyalar, K yazarken, kullanım): `src/generator-assets/cursor-rules/frontend.common.mdc` "Auth". Üretim `generateClientAuthFiles` (`src/main/generators/client-redux/ClientGenerator.ts`); token saklama ve refresh client-http `services/api/auth.generated.ts` ([../frontend/client-data-layer.md](../frontend/client-data-layer.md#http-katmanı-client-http)). Admin'de `canSignIn` yalnız `admin` rolünü alır (admin iskeleti: [../frontend/admin-host.md](../frontend/admin-host.md)). UI üretilmez: login / register ekranları host'ta yazılır (admin'de `AtaLoginPage`).
+Admin, web ve mobil aynı auth katmanını kullanır: G dosyalar K eşlerini içine alır, projede import'lar hep `.generated`'dan. Host kuralı (dosyalar, K yazarken, kullanım): `src/generator-assets/rules/frontend.common.md` "Auth". Üretim `generateClientAuthFiles` (`src/main/generators/client-redux/ClientGenerator.ts`); token saklama ve refresh client-http `services/api/auth.generated.ts` ([../frontend/client-data-layer.md](../frontend/client-data-layer.md#http-katmanı-client-http)). Admin'de `canSignIn` yalnız `admin` rolünü alır (admin iskeleti: [../frontend/admin-host.md](../frontend/admin-host.md)). UI üretilmez: login / register ekranları host'ta yazılır (admin'de `AtaLoginPage`).
 
 ```bash
 node scripts/host.mjs client <backend host> <uygulama>        # generated modüller + auth

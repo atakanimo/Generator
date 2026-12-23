@@ -16,6 +16,7 @@ import { NORMAL_OPERATIONS, adminExportEnabled, normalApiEnabled, requestedNorma
 import { constraintsForField, EMAIL_PATTERN, isNumericEnum } from '../../../shared/fieldConstraints.js';
 import { effectiveFilterType } from '../../../shared/fieldFilter.js';
 import { auditName } from '../../../shared/commonLogging.js';
+import { resolveNormalApi } from '../../../shared/normalApi.js';
 import { kebabCase, moduleNameFromEntity, pascalCase, pluralize, singularize } from '../../utils/namingUtils.js';
 import type { DotnetRegistryModule } from './DotnetHostBootstrap.js';
 import type { DotnetDbProvider } from './providers/DotnetDbProvider.js';
@@ -109,6 +110,12 @@ export interface DotnetModuleContext {
   hasListRow: boolean;
   filterProps: string[];
   filterCalls: string[];
+  /**
+   * Normal API filter type (`<Entity>NormalFilters`) when its fields differ from the admin `<Entity>Filters`:
+   * `id`, timestamps and `resolveNormalApi().filterFields` (contract §2, §5: no owner field, only `searchable: true`).
+   * The normal endpoint binds it (strict JSON: other keys → 400) and maps it to `<Entity>Filters` for the service.
+   */
+  normalFilters?: { name: string; validator: string; props: string[]; mapArgs: string[] };
   sortEntries: string[];
   configLines: string[];
   infraUsings: string[];
@@ -684,6 +691,8 @@ function buildModuleContext(app: string, info: ModelInfo, infos: Map<string, Mod
   // Filters + sort
   const filterProps = ['public EntityId? Id { get; init; }'];
   const filterCalls = ['.WhereEquals(x => x.Id, filters.Id)'];
+  // Model field name and C# property of each filter line (the normal filter type keeps a subset).
+  const filterKeys: Array<{ name: string; prop: string }> = [{ name: 'id', prop: 'Id' }];
   for (const f of visible) {
     if (f.source.filter?.searchable === false || f.source.access?.computed === true) continue;
     const filter = effectiveFilter(f);
@@ -691,6 +700,7 @@ function buildModuleContext(app: string, info: ModelInfo, infos: Map<string, Mod
     const line = filterLine(f, filter);
     filterProps.push(line.prop);
     filterCalls.push(line.call);
+    filterKeys.push({ name: f.source.name, prop: f.prop });
   }
   // Timestamps: filterable unless the model's own `createdAt` / `updatedAt` field says otherwise (Express `mongoAuditFields`).
   for (const ts of ['createdAt', 'updatedAt']) {
@@ -698,7 +708,11 @@ function buildModuleContext(app: string, info: ModelInfo, infos: Map<string, Mod
     const p = pascalCase(ts);
     filterProps.push(`public DateRangeFilter? ${p} { get; init; }`);
     filterCalls.push(`.WhereDateRange(x => x.${p}, filters.${p})`);
+    filterKeys.push({ name: ts, prop: p });
   }
+  // Normal API filters (contract §2): `resolveNormalApi().filterFields` + id + timestamps, within the admin lines.
+  const normalFilterNames = new Set(['id', 'createdAt', 'updatedAt', ...resolveNormalApi(model).filterFields.map((f) => f.name)]);
+  const normalFilterIdx = filterKeys.flatMap((k, i) => (normalFilterNames.has(k.name) ? [i] : []));
 
   const sortEntries = [
     ...visible
@@ -777,6 +791,15 @@ function buildModuleContext(app: string, info: ModelInfo, infos: Map<string, Mod
   const droppedOperations = requested.filter((op) => !allowed(op));
   const ops = Object.fromEntries(NORMAL_OPERATIONS.map((op) => [op, normalOperations.includes(op)])) as Record<NormalOperation, boolean>;
   const writes = ops.create || ops.update || ops.delete;
+  const normalFilters =
+    normalApiEnabled(model.api) && ops.list && normalFilterIdx.length !== filterKeys.length
+      ? {
+          name: `${entity}NormalFilters`,
+          validator: `${entity}NormalListBodyValidator`,
+          props: normalFilterIdx.map((i) => filterProps[i]),
+          mapArgs: normalFilterIdx.map((i) => `${filterKeys[i].prop} = ${filterKeys[i].prop},`)
+        }
+      : undefined;
   const normalCreate = buildBody(`${entity}CreateBody`, normalFields('create'), 'create', provider);
   if (ownership?.kind === 'field') normalCreate.mapCreate.push(`${ownership.fk} = currentUser.Id${ownerField!.required ? ' ?? default' : ''},`);
 
@@ -809,6 +832,7 @@ function buildModuleContext(app: string, info: ModelInfo, infos: Map<string, Mod
     hasWriteRow,
     filterProps,
     filterCalls,
+    normalFilters,
     sortEntries,
     configLines: config.lines,
     infraUsings: config.usings,
@@ -877,6 +901,7 @@ export function dotnetRegistryModule(ctx: DotnetModuleContext): DotnetRegistryMo
       ...(hasNormal ? [`services.AddScoped<I${entity}Service, ${entity}Service>();`] : []),
       `services.AddScoped<I${entity}AdminService, ${entity}AdminService>();`,
       `services.AddSingleton<IValidator<ListBody<${entity}Filters>>, ${entity}ListBodyValidator>();`,
+      ...(hasNormal && ctx.normalFilters ? [`services.AddSingleton<IValidator<ListBody<${ctx.normalFilters.name}>>, ${ctx.normalFilters.validator}>();`] : []),
       ...bodies.map((b) => `services.AddSingleton<IValidator<${b.name}>, ${b.validator}>();`)
     ]
   };

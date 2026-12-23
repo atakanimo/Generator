@@ -204,6 +204,12 @@ export function generatePythonBackend(projectPath: string, input: NormalizedMode
     const result = generatePythonModules(host.root, host.pkg, [...models, schema]);
     const changed = result.files.filter((f) => f.action === 'created' || f.action === 'updated');
     const notes: string[] = [];
+    const ctx = result.modules.find((m) => m.entity === pythonModuleNames(schema.entityName).entity);
+    if (ctx?.normal.dropped.length) {
+      // Same warning as Express (`Normal API operations dropped`) and the same note as .NET.
+      log(`Normal API operations dropped | ${JSON.stringify({ step: 'normal-api', entityName: ctx.entity, dropped: ctx.normal.dropped, reason: ctx.normal.dropReason })}`, 'warn');
+      notes.push(`Sözleşme gereği kapatılan normal işlemler: ${ctx.normal.dropped.join(', ')} (ownership ${ctx.normal.scope ? ctx.normal.scope.kind : 'yok'}).`);
+    }
     const skipped = result.files.filter((f) => f.action === 'skipped-user-owned');
     if (skipped.length) notes.push(`Başlıksız (elle yazılmış) dosyalar atlandı: ${skipped.map((f) => toProjectRelativePath(host.root, f.path)).join(', ')}`);
     log(`[python] generate ${schema.entityName}: ${changed.length} file(s) written`, 'info');

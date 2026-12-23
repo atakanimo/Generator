@@ -101,7 +101,7 @@ Backend manifest'inde `workspace.auth` varsa (Generator'ın kurduğu host) `gene
 | `store/slices/auth.slice.generated.ts` | `createSlice('auth')` + K uzantısı → `authReducer`, `authActions`, `authSelectors`, `GetAuthState`, `sessionChanged` |
 | `store/slices/auth.slice.ts` | K: `AuthExtraState`, `authSliceExtension` |
 
-G her seferinde, K yalnız yoksa yazılır. **G, K'yı içine alır; projede import'lar hep `.generated`'dan.** K generated'dan yalnız `import type` alır. Host kuralı ve örnek: `src/generator-assets/cursor-rules/frontend.common.mdc` "Auth". Token saklama ve refresh: client-http `services/api/auth.generated.ts` ([§ HTTP katmanı](#http-katmanı-client-http)). Yeniden üretme: `node scripts/host.mjs client <host> <app>` (modüller + auth), yalnız auth: `client-auth`.
+G her seferinde, K yalnız yoksa yazılır. **G, K'yı içine alır; projede import'lar hep `.generated`'dan.** K generated'dan yalnız `import type` alır. Host kuralı ve örnek: `src/generator-assets/rules/frontend.common.md` "Auth". Token saklama ve refresh: client-http `services/api/auth.generated.ts` ([§ HTTP katmanı](#http-katmanı-client-http)). Yeniden üretme: `node scripts/host.mjs client <host> <app>` (modüller + auth), yalnız auth: `client-auth`.
 
 - Root reducer'a `auth: authReducer` (`store/slices/auth.slice.generated`).
 - `api.ts` isteğe `Authorization: Bearer <state.auth.accessToken>` ekler; 401'de, `isAuthRequest(url)` değilse refresh kuyruğu bir kez dener ve isteği tekrarlar.
@@ -111,7 +111,7 @@ G her seferinde, K yalnız yoksa yazılır. **G, K'yı içine alır; projede imp
 
 ## HTTP katmanı (client-http)
 
-`services/api/` bütün istemcilerde (admin, web, mobil) aynıdır ve projeye kopyalanmaz, asset sync yazar. Davranış (token, loading, dil, mesaj, 401, dosya, bayraklar) ve host kuralı: `src/generator-assets/cursor-rules/frontend.common.mdc` "HTTP katmanı". Kaynak `src/generator-assets/client-http/`, yazıcı `src/main/generators/assetSync.ts` (BE core asset'leriyle aynı akış).
+`services/api/` bütün istemcilerde (admin, web, mobil) aynıdır ve projeye kopyalanmaz, asset sync yazar. Davranış (token, loading, dil, mesaj, 401, dosya, bayraklar) ve host kuralı: `src/generator-assets/rules/frontend.common.md` "HTTP katmanı". Kaynak `src/generator-assets/client-http/`, yazıcı `src/main/generators/assetSync.ts` (BE core asset'leriyle aynı akış).
 
 | Kaynak | Projedeki yeri | Admin | Web | Mobil |
 | --- | --- | --- | --- | --- |
@@ -155,7 +155,7 @@ bütün istemciler aynı interceptor'ı kullanır ([§ HTTP katmanı](#http-katm
 
 ## URL
 
-Normal router mount yolu BE'den okunur (`findNormalMountPath`: Express app dosyasındaki `app.use(…, <x>Route)`, .NET `<Entity>Endpoints.cs` `MapGroup`). Bulunamazsa `baseUrl + /<modül>` ve uyarı.
+Normal router mount yolu BE'den okunur (`findNormalMountPath`: Express app dosyasındaki `app.use(…, <x>Route)`, .NET `<Entity>Endpoints.cs` `MapGroup`, Python `modules/<m>/router_generated.py` `prefix` + `core/config.py` `API_PREFIX` → `/api/v1/<kebab>`). Bulunamazsa `baseUrl + /<modül>` ve uyarı.
 
 ## Doğrulama
 

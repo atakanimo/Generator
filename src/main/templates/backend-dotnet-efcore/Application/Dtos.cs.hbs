@@ -26,6 +26,30 @@ public sealed partial record {{entity}}Filters
     {{{this}}}
 {{/each}}
 }
+{{#if normalFilters}}
+
+/// <summary>Normal API filtreleri: yalnız <c>searchable</c> alanlar; ownership alanı filtre değildir (kapsam auth kullanıcısı).</summary>
+public sealed partial record {{normalFilters.name}}
+{
+{{#each normalFilters.props}}
+    {{{this}}}
+{{/each}}
+
+    public {{entity}}Filters ToFilters()
+    {
+        var filters = new {{entity}}Filters
+        {
+{{#each normalFilters.mapArgs}}
+            {{{this}}}
+{{/each}}
+        };
+        MapCustom(ref filters);
+        return filters;
+    }
+
+    partial void MapCustom(ref {{entity}}Filters filters);
+}
+{{/if}}
 {{#each bodies}}
 
 {{#if update}}

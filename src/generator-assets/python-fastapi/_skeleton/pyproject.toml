@@ -72,10 +72,12 @@ layers = [
     "__app__.modules",
     "__app__.core",
 ]
-# Üretilen admin router'ları `AdminDep` / `DbDep`'i api katmanından alır. Boş host'ta eşleşme yok, uyarı kapalı.
+# Üretilen admin ve normal router'ları `AdminDep` / `UserDep` / `DbDep`'i api katmanından alır. Boş host'ta eşleşme
+# yok, uyarı kapalı.
 unmatched_ignore_imports_alerting = "none"
 ignore_imports = [
     "__app__.modules.*.router -> __app__.api.*",
     "__app__.modules.*.admin_router -> __app__.api.*",
     "__app__.modules.*.admin_router_generated -> __app__.api.*",
+    "__app__.modules.*.router_generated -> __app__.api.*",
 ]

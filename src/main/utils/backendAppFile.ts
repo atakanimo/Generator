@@ -71,13 +71,14 @@ function findDotnetMountPath(backendRoot: string, moduleName: string, kind: Moun
 type MountKind = 'admin' | 'normal';
 
 /**
- * Python host: `prefix="/admin-crud/<module>"` in `src/<pkg>/modules/<m>/admin_router_generated.py`, mounted under
- * `API_PREFIX` (`src/<pkg>/core/config.py`, default `/api/v1`). Only admin routers are generated for Python.
+ * Python host, mounted under `API_PREFIX` (`src/<pkg>/core/config.py`, default `/api/v1`): admin
+ * `prefix="/admin-crud/<module>"` in `src/<pkg>/modules/<m>/admin_router_generated.py`, normal (mobile / public)
+ * `prefix="/<module>"` in `modules/<m>/router_generated.py` (only modules with normal operations have one).
  */
 function findPythonMountPath(backendRoot: string, moduleName: string, kind: MountKind): string | null {
-  if (kind !== 'admin') return null;
   const src = join(backendRoot, 'src');
   if (!existsSync(src)) return null;
+  const routerFile = kind === 'admin' ? 'admin_router_generated.py' : 'router_generated.py';
   for (const pkg of readdirSync(src)) {
     const modules = join(src, pkg, 'modules');
     if (!existsSync(modules) || !statSync(modules).isDirectory()) continue;
@@ -86,10 +87,10 @@ function findPythonMountPath(backendRoot: string, moduleName: string, kind: Moun
       ? (/API_PREFIX\s*:\s*str\s*=\s*["']([^"']*)["']/.exec(readFileSync(config, 'utf-8'))?.[1] ?? '/api/v1')
       : '/api/v1';
     for (const mod of readdirSync(modules)) {
-      const file = join(modules, mod, 'admin_router_generated.py');
+      const file = join(modules, mod, routerFile);
       if (!existsSync(file)) continue;
       const prefix = /prefix\s*=\s*["']([^"']+)["']/.exec(readFileSync(file, 'utf-8'))?.[1];
-      if (prefix && prefix.endsWith(`/${moduleName}`)) return `${apiPrefix.replace(/\/+$/, '')}${prefix}`;
+      if (prefix && (kind === 'admin' ? prefix.endsWith(`/${moduleName}`) : prefix === `/${moduleName}`)) return `${apiPrefix.replace(/\/+$/, '')}${prefix}`;
     }
   }
   return null;

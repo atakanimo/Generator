@@ -12,7 +12,8 @@
  *     Skipped with a FAIL line when AlphaTerminal (`ALPHATERMINAL_ROOT`) is missing.
  *  5. Python golden parity (PY6): a Python host generated from `fixtures/dotnet/models.json` (`out/dotnet/<label>/
  *     python-golden`, empty Mongo DB `py_golden` in the same container; AlphaTerminal untouched) vs the `models/` host
- *     on a fresh Postgres DB → `contract-parity.mjs --suite golden-models`. `--python-only` runs steps 4 and 5 only.
+ *     on a fresh Postgres DB → `contract-parity.mjs --suite golden-models`, then `--suite normal-api` (normal API of the
+ *     same hosts: Python `/api/v1/<kebab>`, .NET `/api/<kebab>`). `--python-only` runs steps 4 and 5 only.
  *  6. Auth (docs/backend/auth.md): a new host through the app's `bootstrapDotnetProject` (every auth module) on the
  *     chosen database → first admin seeded → `auth-scenarios.mjs`. `--auth-only` runs this step only.
  *
@@ -423,6 +424,14 @@ async function pythonGoldenParity() {
   const summary = r.stdout.trim().split('\n').pop();
   const fails = r.stdout.split('\n').filter((l) => /^FAIL|^      /.test(l));
   step('contract-parity (golden-models)', r.status === 0, `${summary}${fails.length ? `\n${fails.join('\n')}` : ''}`);
+  // Normal API (plan python-normal-api §4) on the same hosts: `/api/v1/<kebab>` vs `/api/<kebab>`.
+  const n = run('node', [join(root, 'scripts/verify/contract-parity.mjs'), '--suite', 'normal-api'], {
+    env: { PYTHON_BASE: 'http://localhost:5196', DOTNET_BASE: 'http://localhost:5197', ...jwt },
+    allowFail: true
+  });
+  writeParityLog('normal-api', n.stdout);
+  const nFails = n.stdout.split('\n').filter((l) => /^FAIL|^      /.test(l));
+  step('contract-parity (normal-api)', n.status === 0, `${n.stdout.trim().split('\n').pop()}${nFails.length ? `\n${nFails.join('\n')}` : ''}`);
   dotnet.child.kill('SIGKILL');
   python.child.kill('SIGKILL');
 }

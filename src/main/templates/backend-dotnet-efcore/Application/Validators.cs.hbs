@@ -15,6 +15,18 @@ public sealed partial class {{entity}}ListBodyValidator : ListBodyValidator<{{en
 
     partial void ConfigureCustom();
 }
+{{#if normalFilters}}
+
+public sealed partial class {{normalFilters.validator}} : ListBodyValidator<{{normalFilters.name}}>
+{
+    public {{normalFilters.validator}}() : base({{entity}}Filtering.Sort.Keys)
+    {
+        ConfigureCustom();
+    }
+
+    partial void ConfigureCustom();
+}
+{{/if}}
 {{#each bodies}}
 
 public sealed partial class {{body.validator}} : AbstractValidator<{{body.name}}>

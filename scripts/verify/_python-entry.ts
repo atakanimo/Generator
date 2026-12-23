@@ -19,3 +19,6 @@ export { scanProject } from '../../src/main/ipc/projectScanner.ts';
 export { loadModelForEditor } from '../../src/main/ipc/modelEditor.ts';
 // Admin FE config for a Python host's modules (`scripts/python-host.mjs admin-config`), what IPC `generateFrontend` calls.
 export { generateFrontend } from '../../src/main/ipc/frontendGenerator.ts';
+// Normal API (`regen-python.mjs`): the shared surface and the client's mount-path lookup.
+export { resolveNormalApi } from '../../src/shared/normalApi.ts';
+export { findAdminMountPath, findNormalMountPath } from '../../src/main/utils/backendAppFile.ts';

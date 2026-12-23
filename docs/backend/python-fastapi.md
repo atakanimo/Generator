@@ -2,7 +2,7 @@
 
 Üretici `src/main/generators/python-fastapi/`, şablonlar `src/main/templates/backend-python-fastapi/module/*.py.hbs`, core asset'ler ve iskelet `src/generator-assets/python-fastapi/**`, parser `src/main/parsers/python/`, uygulama tarafı `src/main/ipc/pythonBackend.ts`. Girdi NormalizedModel v2 + manifest v3, çıktı [api-contract.md](../api-contract.md). Express ve .NET üreticileriyle kod paylaşılmaz; ortak olan NormalizedModel, manifest, sözleşme ve admin config. Kararlar: [§ Kararlar](#kararlar).
 
-Stack: Python ≥ 3.12, FastAPI, Pydantic v2, pydantic-settings, MongoDB (PyMongo Async, `pymongo.AsyncMongoClient`; sürücü yalnız `core/db.py`), PyJWT (HS256), structlog, APScheduler (worker). Paket yöneticisi uv (`uv.lock`), derleme hatchling. Geliştirme: pytest + pytest-asyncio + httpx (in-process istemci) + testcontainers (gerçek test Mongo'su), ruff (lint + format, satır 110), import-linter (katman yönü). Kimlik her zaman Mongo `_id` (ObjectId), JSON'da `id` hex string. Yalnız admin API üretilir (normal API ayrı plan).
+Stack: Python ≥ 3.12, FastAPI, Pydantic v2, pydantic-settings, MongoDB (PyMongo Async, `pymongo.AsyncMongoClient`; sürücü yalnız `core/db.py`), PyJWT (HS256), structlog, APScheduler (worker). Paket yöneticisi uv (`uv.lock`), derleme hatchling. Geliştirme: pytest + pytest-asyncio + httpx (in-process istemci) + testcontainers (gerçek test Mongo'su), ruff (lint + format, satır 110), import-linter (katman yönü). Kimlik her zaman Mongo `_id` (ObjectId), JSON'da `id` hex string. Admin API ve normal (mobil / public) API üretilir; normal API Express ve .NET ile aynı kuralla (`resolveNormalApi`, [§ Normal API](#normal-api)).
 
 ## Yeni proje
 
@@ -75,15 +75,15 @@ src/<pkg>/
   modules/auth/  hooks.py  router_custom.py  service_custom.py (K: projeye özel `/auth` uçları,
                                            G `router.py` sonunda `map_custom_auth_routes(router)`; auth.md "İstemciler")
   api/   main.py (K: create_app)  deps.py (K: JWT, AdminDep, DbDep)
-         routers_generated.py (G: ADMIN_CRUD_ROUTERS)  indexes_generated.py (G: ensure_crud_indexes)
+         routers_generated.py (G: ADMIN_CRUD_ROUTERS, modül başına normal + admin router)  indexes_generated.py (G: ensure_crud_indexes)
   worker/ main.py (K: register_jobs)  __main__.py
 tests/   conftest.py (test Mongo, client, make_token, mock_db, mongo_client)  test_health.py  api/  core/crud/  worker/
-         modules/<collection>/test_admin_crud.py (K, modül testi)
+         modules/<collection>/test_admin_crud.py  test_normal_api.py (K, modül testleri)
 ```
 
-Katman yönü `api/`, `worker/` → `modules/` → `core/`; `pyproject.toml`'daki import-linter sözleşmesi denetler (`uv run lint-imports`). Üretilen admin router'ları `api.deps`'ten `AdminDep` / `DbDep` alır (sözleşmede istisna). Modüller birbirinin yalnız `service` / `model`'ini import eder.
+Katman yönü `api/`, `worker/` → `modules/` → `core/`; `pyproject.toml`'daki import-linter sözleşmesi denetler (`uv run lint-imports`). Üretilen admin ve normal router'ları `api.deps`'ten `AdminDep` / `UserDep` / `DbDep` alır (sözleşmede istisna: `modules.*.admin_router_generated`, `modules.*.router_generated`). Modüller birbirinin yalnız `service` / `model`'ini import eder.
 
-Adlar (K21): entity çoğul PascalCase (verildiği gibi), klasör = collection = `snake_case(entity)`, route `/admin-crud/<kebab-case>` (geçiş öneki, plan K6), enum sınıfı `<Entity><Alan>`, router fonksiyonları `list_<klasör>` / `get_<tekil>` …
+Adlar (K21): entity çoğul PascalCase (verildiği gibi), klasör = collection = `snake_case(entity)`, admin route `/admin-crud/<kebab-case>` (geçiş öneki, plan K6), normal route `/<kebab-case>`, enum sınıfı `<Entity><Alan>`, router fonksiyonları `list_<klasör>` / `get_<tekil>` …
 
 ## Üretilen modül dosyaları
 
@@ -94,13 +94,15 @@ Adlar (K21): entity çoğul PascalCase (verildiği gibi), klasör = collection =
 | `repository_generated.py` | G | `<E>RepositoryBase(CrudRepository)`: collection adı, unique index'ler |
 | `service_generated.py` | G | `<E>HooksBase(ServiceHooks)`, `<E>ServiceBase(CrudService)`: filtre / sıralama / unique / gizli alanlar, ilişki kontrolü, populate, `map_create`, `map_update` |
 | `admin_router_generated.py` | G | admin CRUD uçları (`route_class=ContractRoute`); `api.admin === false` ise yok; yalnız `api.adminOperations` (yoksa hepsi, `list` hep); `_service` isteği yapanı `set_current_actor` ile yazar |
+| `router_generated.py` | G | normal API uçları ([§ Normal API](#normal-api)); yalnız açık normal işlemi olan modülde |
 | `__init__.py`, `model.py` | K | `model.py` doküman modelini ve tipleri re-export eder, elle eklenenler burada |
 | `repository.py` | K | `<E>Repository(<E>RepositoryBase)`: entity'ye özel sorgular |
 | `hooks.py` | K | `<E>Hooks(<E>HooksBase)`: iş kuralları (`__init__(db)`) |
 | `service.py` | K | `<E>Service(<E>ServiceBase)` + `build_<klasör>_service(db)`; API ve job'lar bunu çağırır |
 | `tests/modules/<klasör>/test_admin_crud.py` | K | modül testi (aşağıda); yalnız admin uçları varsa ve host'ta `tests/` varsa |
+| `tests/modules/<klasör>/test_normal_api.py` | K | normal API testi; yalnız açık normal işlemi varsa ve host'ta `tests/` varsa |
 
-`admin_router.py` (CRUD dışı admin uçları), `router.py` (public API), `jobs.py` üretilmez; elle yazılır ve `api/main.py` / `worker/main.py`'de bağlanır.
+`admin_router.py` (CRUD dışı admin uçları), `router.py` (CRUD dışı public uçlar), `jobs.py` üretilmez; elle yazılır ve `api/main.py` / `worker/main.py`'de bağlanır.
 
 ## Dosya sahipliği
 
@@ -120,7 +122,7 @@ Adlar (K21): entity çoğul PascalCase (verildiği gibi), klasör = collection =
 | Job | `jobs.py` + `worker/main.py` `register_jobs` |
 | Model ekleri (ör. hesaplanan alan) | `model.py` |
 
-Elle yazılan (K) kod kuralları: [`.cursor/rules/backend-python-fastapi.mdc`](../../.cursor/rules/backend-python-fastapi.mdc).
+Elle yazılan (K) kod kuralları: [`.agents/rules/backend-python-fastapi.md`](../../.agents/rules/backend-python-fastapi.md).
 
 ## Servis ve hook'lar
 
@@ -170,9 +172,19 @@ Okumayı bozan veri (eksik `createdAt` / `updatedAt`, modelde olmayan alt alan, 
 
 Manifest `workspace.backendStack: 'python-fastapi'`; yoksa kökte `pyproject.toml` + tek `src/<pkg>/` (`core/` ile). Model listesi: manifest modülleri (`model_generated.py`) + manifest'te olmayan, `BaseModel` içeren `modules/<m>/model.py` (içe aktarılabilir).
 
+## Normal API
+
+api-contract §2 "Normal API". Yüzey tek kaynaktan: `resolveNormalApi` (`src/shared/normalApi.ts`; Express, .NET ve istemci üreticisi de bunu okur). Model başına yalnız `api.normalOperations`; yazmalar (create / update / delete) yalnız `requiresAuth !== false` ve ownership varsa, `self`'te create yok. Kapanan işlem uyarı olarak loglanır (`Normal API operations dropped`) ve generate notuna yazılır. Açık işlemi olmayan modülde hiçbir şey üretilmez (mevcut host'lar: bütün modeller `normalOperations: []` → G dosyaları ve registry aynen kalır); işlemleri sonradan kapanan modülün eski `router_generated.py`'si silinmez, registry artık listelemez.
+
+- **Uçlar** (`modules/<m>/router_generated.py`, `prefix="/<kebab>"`, `API_PREFIX` altında): `POST /api/v1/<kebab>/get-all`, `GET …/{id}`, `POST …/create`, `POST …/update/{id}`, `DELETE …/{id}`; kapalı işlemin ucu yok (404 / 405). Zarf, hatalar ve `uiMessage` admin'le aynı (`ContractRoute`, yazmalarda `crud_text`).
+- **Auth:** `requiresAuth !== false` → her uç `UserDep` (token yok 401), `set_current_actor`; `false` → public, auth bağımlılığı yok.
+- **Ownership** (yalnız auth'lu modelde, Express `authScope`): servis tabanına `owner_id` + `scope()` (`service_generated.py`); router auth kullanıcısını `owner_id`'ye yazar, admin servisinde `None` (bütün kayıtlar). `field` (`userId` reference): her sorgu `{userId: <auth>}` ile kapsanır, başkasının kaydı 404 `NOT_FOUND`, create'te `userId` auth'tan. `self`: `{$and: [sorgu, {_id: <auth>}]}`.
+- **Şemalar:** normal create / update / filtre admin'inkinden farklıysa ayrı sınıf (`<E>NormalCreate`, `<E>NormalUpdate`, `<E>NormalFilters` + `<E>NormalListBody`): ownership alanı ve `adminOnly` alanlar gövdede yok, ownership alanı ve `filter.searchable: true` olmayan alanlar filtrede yok; hepsi strict (400). Normal gövde servise admin gövdesi olarak geçer (`model_construct`, yalnız gönderilen alanlar), böylece `map_create` / `map_update` ve hook'lar aynı kalır.
+- **Registry:** `api/routers_generated.py` tek liste: modül başına önce normal, sonra admin router (.NET `MapEndpoints()` gibi). Liste adı tarihsel olarak `ADMIN_CRUD_ROUTERS`; `api/main.py` zaten bunu bağladığı için mevcut host'ların `main.py`'si değişmez.
+- **Mevcut host, tek elle adım:** `pyproject.toml` import-linter istisnalarına `"<pkg>.modules.*.router_generated -> <pkg>.api.*"` satırı (yalnız `lint-imports` için; çalışmayı etkilemez). Yeni iskelette var. Host `unmatched_ignore_imports_alerting`'i `"none"` yapmamışsa (ör. AlphaTerminal), eşleşmeyen istisna `lint-imports`'u kırar: satır ilk normal router üretildiğinde eklenir, önce değil. Durum (2026-12-22): KombinApp'te eklendi (`"none"`), AlphaTerminal'de normal router yok, eklenmedi.
+
 ## Sınırlar
 
-- Yalnız admin API; normal API, ownership ve `normalOperations` yok.
 - Obje alt alanında enum değerleri, dizi, kısıt ve varsayılan yok (NormalizedModel alt alanı); alt alan reference'ı kontrolsüz.
 - Referans verilen kaydı silmek 200 (Mongo'da FK yok; .NET 409). Hedef silinmişse populate tekil alanda `null`, dizide eleman düşer.
 - Gövdeler lax (`"yes"` → `true`); .NET ve Express strict.

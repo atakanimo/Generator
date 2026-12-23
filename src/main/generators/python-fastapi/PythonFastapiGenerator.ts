@@ -3,7 +3,8 @@
  * files, then the registry G file (`api/routers_generated.py`) from the whole module list.
  *
  * G files (`*_generated.py`, the auth layer's shared files) carry the Generator header and are rewritten; K files (`model.py`, `repository.py`,
- * `hooks.py`, `service.py`, `__init__.py`, the module test `tests/modules/<folder>/test_admin_crud.py`) are created once. A generate only ensures the core assets (create-only);
+ * `hooks.py`, `service.py`, `__init__.py`, the module tests `tests/modules/<folder>/test_admin_crud.py` and
+ * `test_normal_api.py`) are created once. Modules with normal API operations also get `router_generated.py` (G). A generate only ensures the core assets (create-only);
  * the skeleton belongs to the bootstrap, so an existing host (AlphaTerminal) gets no new skeleton files.
  */
 import { AUTH_USERS_ENTITY, normalizeAuthModules } from '../../../shared/authModules.js';
@@ -40,6 +41,9 @@ export function renderPythonTemplate(name: string, data: unknown): string {
 export function renderPythonGeneratedFiles(ctx: PythonModuleContext): Array<{ file: string; content: string }> {
   const files = ['model_generated.py', 'schemas_generated.py', 'repository_generated.py', 'service_generated.py'];
   if (ctx.hasAdmin) files.push('admin_router_generated.py');
+  // Normal API (api-contract §2): only with open operations. A module whose operations were all closed keeps its old
+  // `router_generated.py` untouched (not deleted; the registry no longer lists it), as Express does.
+  if (ctx.normal.has) files.push('router_generated.py');
   return files.map((file) => ({ file, content: renderPythonTemplate(`module/${file}`, ctx) }));
 }
 
@@ -60,6 +64,12 @@ export function renderPythonModuleTest(ctx: PythonModuleContext): { file: string
   return { file: join('tests', 'modules', ctx.folder, 'test_admin_crud.py'), content: renderPythonTemplate('module/test_admin_crud.py', ctx) };
 }
 
+/** Normal API test (K): `tests/modules/<folder>/test_normal_api.py`, only for modules with normal operations. */
+export function renderPythonNormalTest(ctx: PythonModuleContext): { file: string; content: string } | undefined {
+  if (!ctx.normal.has) return undefined;
+  return { file: join('tests', 'modules', ctx.folder, 'test_normal_api.py'), content: renderPythonTemplate('module/test_normal_api.py', ctx) };
+}
+
 function moduleFiles(root: string, ctx: PythonModuleContext): WrittenFile[] {
   const dir = join(pythonLayout(root, ctx.pkg).packageDir, 'modules', ctx.folder);
   const files = [
@@ -70,8 +80,8 @@ function moduleFiles(root: string, ctx: PythonModuleContext): WrittenFile[] {
   // The shared auth layer's `Users` (docs/backend/auth.md) is covered by the auth scenarios: its rows are also the
   // test tokens' users and the seeded admin, so the generic list / count assertions do not hold there.
   const authUsers = ctx.entity === AUTH_USERS_ENTITY && existsSync(join(pythonLayout(root, ctx.pkg).packageDir, 'modules', 'auth'));
-  const test = authUsers ? undefined : renderPythonModuleTest(ctx);
-  if (test && existsSync(join(root, 'tests'))) files.push(writeOnce(join(root, test.file), test.content));
+  const tests = authUsers ? [] : [renderPythonModuleTest(ctx), renderPythonNormalTest(ctx)];
+  for (const test of tests) if (test && existsSync(join(root, 'tests'))) files.push(writeOnce(join(root, test.file), test.content));
   return files;
 }
 
@@ -91,6 +101,6 @@ export function generatePythonModules(root: string, pkg: string, models: Normali
   if (auth?.appName && existsSync(join(pythonLayout(root, pkg).packageDir, 'modules', 'auth'))) {
     files.push(...syncPythonAuth(root, pkg, auth.appName, normalizeAuthModules(auth.modules), true, auditOn));
   }
-  files.push(...writePythonRegistries(root, pkg, modules.map((m) => ({ folder: m.folder, entity: m.entity, hasAdmin: m.hasAdmin }))));
+  files.push(...writePythonRegistries(root, pkg, modules.map((m) => ({ folder: m.folder, entity: m.entity, hasAdmin: m.hasAdmin, hasNormal: m.normal.has }))));
   return { files, modules };
 }

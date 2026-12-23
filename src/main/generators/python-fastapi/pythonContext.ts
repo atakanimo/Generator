@@ -13,7 +13,8 @@
  */
 import { auditName } from '../../../shared/commonLogging.js';
 import type { FilterType, NormalizedField, NormalizedModel, NormalizedObjectSubField } from '../../../shared/normalizedModel.js';
-import { adminExportEnabled, resolveAdminOperations, updateNullClears, type NormalOperation } from '../../../shared/normalizedModel.js';
+import { NORMAL_OPERATIONS, adminExportEnabled, resolveAdminOperations, updateNullClears, type NormalOperation } from '../../../shared/normalizedModel.js';
+import { resolveNormalApi } from '../../../shared/normalApi.js';
 import { constraintsForField, EMAIL_PATTERN, isNumericEnum } from '../../../shared/fieldConstraints.js';
 import { effectiveFilterType } from '../../../shared/fieldFilter.js';
 import { kebabCase, pascalCase, singularize } from '../../utils/namingUtils.js';
@@ -164,6 +165,61 @@ export interface PythonModuleContext extends PythonModuleNames {
   };
   /** Module test (K, `tests/modules/<folder>/test_admin_crud.py`; PY8). */
   test: PythonTestContext;
+  /** Normal (mobile / public) API (api-contract §2 "Normal API"): `resolveNormalApi`, rendered as `router_generated.py`. */
+  normal: PythonNormalContext;
+}
+
+/** Normal API of a module: the surface comes from `resolveNormalApi` (shared with Express, .NET and the client). */
+export interface PythonNormalContext {
+  /** At least one open operation: `router_generated.py` (G), registry entry, `test_normal_api.py` (K). */
+  has: boolean;
+  ops: Record<NormalOperation, boolean>;
+  /** Requested but closed by the contract (writes need auth + ownership; `self` has no create). */
+  dropped: NormalOperation[];
+  /** Why `dropped` is not empty (Express `Normal API operations dropped` reasons). */
+  dropReason?: 'unprotected-route' | 'no-ownership' | 'self-ownership-create';
+  requiresAuth: boolean;
+  /** Ownership scope (Express `authScope`): set when the API needs auth and the model has ownership. */
+  scope?: { kind: 'field' | 'self'; field?: string };
+  createClass: string;
+  updateClass: string;
+  filtersClass: string;
+  listBodyClass: string;
+  /** Normal create / update go through the admin body (`model_construct`): set when the classes differ. */
+  createConverts: boolean;
+  updateConverts: boolean;
+  /** Extra classes in `schemas_generated.py` (only those that differ from admin's and whose route is open). */
+  schemaClasses: Array<{ name: string; doc: string; lines: string[] }>;
+  listBodyAlias?: string;
+  /** `service_generated.py`: `owner_id` + `scope()` (only with `scope`). */
+  serviceLines: string[];
+  /** Module test (K, `tests/modules/<folder>/test_normal_api.py`). */
+  test: {
+    anyClosed: boolean;
+    /** Ownership `field` name (scoped), or `self`. */
+    ownerField?: string;
+    self: boolean;
+    /** `REJECTED_CREATE` / `REJECTED_UPDATE` statements: owner / `adminOnly` fields a normal body must reject (400). */
+    rejectedCreate: string;
+    rejectedUpdate: string;
+  };
+  router: {
+    imports: string;
+    serviceDef: string;
+    serviceLines: string[];
+    listDecorator: string;
+    listDef: string;
+    getDecorator: string;
+    getDef: string;
+    createDecorator: string;
+    createDef: string;
+    createBody: string[];
+    updateDecorator: string;
+    updateDef: string;
+    updateBody: string[];
+    deleteDecorator: string;
+    deleteDef: string;
+  };
 }
 
 /**
@@ -202,6 +258,14 @@ function classFieldLine(line: string): string {
   if (4 + line.length <= PY_LINE_LENGTH || line.includes('\n')) return line;
   const m = /^(\w+: .+?) = (.+)$/.exec(line);
   return m ? `${m[1]} = (\n        ${m[2]}\n    )` : line;
+}
+
+/** `NAME: tuple[str, ...] = ("a", "b")`, one name per line (magic trailing comma) when longer than the line. */
+function namesTuple(name: string, values: string[]): string {
+  const head = `${name}: tuple[str, ...] = `;
+  const one = `${head}(${values.map(pyStr).join(', ')}${values.length === 1 ? ',' : ''})`;
+  if (one.length <= PY_LINE_LENGTH) return one;
+  return [`${head}(`, ...values.map((v) => `    ${pyStr(v)},`), ')'].join('\n');
 }
 
 function snake(name: string): string {
@@ -647,18 +711,20 @@ function buildModuleContext(pkg: string, info: ModelInfo, infos: Map<string, Mod
     const required = f.requiredStrict && (f.inCreate || createOnlyValue(f) !== undefined);
     return required ? `${f.name}: ${type}` : `${f.name}: ${type} | None = None`;
   });
-  const createLines = fields.filter((f) => f.inCreate).map((f) => {
+  const createFields = fields.filter((f) => f.inCreate);
+  const createLines = createFields.map((f) => {
     const type = bodyType.get(f)!;
     return f.requiredStrict && f.defaultLiteral === undefined && !isArray(f) ? `${f.name}: ${type}` : `${f.name}: ${type} | None = None`;
   });
   // Update (contract §5, JSON Merge Patch): `null` clears an optional single field; a required field or an array
   // takes no `null` (`NotNull`, 400). One rule for every stack: `updateNullClears`.
-  const updateLines = fields
-    .filter((f) => f.inUpdate)
-    .map((f) => (updateNullClears(f.source) ? `${f.name}: ${bodyType.get(f)!} | None = None` : `${f.name}: NotNull[${bodyType.get(f)!}] = None`));
+  const updateFields = fields.filter((f) => f.inUpdate);
+  const updateLines = updateFields.map((f) => (updateNullClears(f.source) ? `${f.name}: ${bodyType.get(f)!} | None = None` : `${f.name}: NotNull[${bodyType.get(f)!}] = None`));
 
   // Filters (visible fields, `searchable: false` opts out; timestamps unless the model's own field opts out).
   const filterLines = ['id: IdStr | None = None'];
+  // Field name of each filter line (the normal API's filter class keeps only `resolveNormalApi().filterFields`).
+  const filterNames = ['id'];
   const filterEntries = ['"id": FilterField("_id", "id"),'];
   for (const f of visible) {
     if (f.source.filter?.searchable === false || f.source.access?.computed === true) continue;
@@ -693,12 +759,14 @@ function buildModuleContext(pkg: string, info: ModelInfo, infos: Map<string, Mod
         continue;
     }
     filterLines.push(`${f.name}: ${type} | None = None`);
+    filterNames.push(f.name);
     filterEntries.push(`${pyStr(f.name)}: FilterField(${pyStr(f.name)}, ${pyStr(filter)}),`);
   }
   for (const ts of ['createdAt', 'updatedAt']) {
     if (model.fields.find((f) => f.name === ts)?.filter?.searchable === false) continue;
     schemaImports.add(crud, 'DateRangeValue');
     filterLines.push(`${ts}: DateRangeValue | None = None`);
+    filterNames.push(ts);
     filterEntries.push(`${pyStr(ts)}: FilterField(${pyStr(ts)}, "date-range"),`);
   }
 
@@ -913,6 +981,152 @@ function buildModuleContext(pkg: string, info: ModelInfo, infos: Map<string, Mod
   );  // Update ucu kapalıysa unique çakışması yalnız create'te denenir.
   if (!adminOps.update) test.uniqueUpdate = undefined;
 
+  // --- router_generated.py (normal API) -----------------------------------------------------------------------
+  // The surface is `resolveNormalApi` (Express, .NET and the client read the same rules); the classes reuse the
+  // admin lines, keeping only the fields the normal API accepts.
+  const surface = resolveNormalApi(model);
+  const nOps = Object.fromEntries(NORMAL_OPERATIONS.map((op) => [op, surface.operations.includes(op)])) as Record<NormalOperation, boolean>;
+  const hasNormal = surface.operations.length > 0;
+  // Only a module with a normal router gets the scope (the admin service of every other module stays byte-identical).
+  const nScope = hasNormal && surface.requiresAuth && surface.ownership ? { ...surface.ownership } : undefined;
+  const dropReason = !surface.dropped.length
+    ? undefined
+    : !surface.requiresAuth
+      ? ('unprotected-route' as const)
+      : !surface.ownership
+        ? ('no-ownership' as const)
+        : ('self-ownership-create' as const);
+  const nCreateNames = new Set(surface.createFields.map((f) => f.name));
+  const nUpdateNames = new Set(surface.updateFields.map((f) => f.name));
+  const nFilterNames = new Set(['id', 'createdAt', 'updatedAt', ...surface.filterFields.map((f) => f.name)]);
+  const nCreateIdx = createFields.flatMap((f, i) => (nCreateNames.has(f.name) ? [i] : []));
+  const nUpdateIdx = updateFields.flatMap((f, i) => (nUpdateNames.has(f.name) ? [i] : []));
+  const nFilterIdx = filterNames.flatMap((n, i) => (nFilterNames.has(n) ? [i] : []));
+  const createDiffers = nOps.create && nCreateIdx.length !== createFields.length;
+  const updateDiffers = nOps.update && nUpdateIdx.length !== updateFields.length;
+  const filtersDiffer = nOps.list && nFilterIdx.length !== filterNames.length;
+  const schemaClasses: PythonNormalContext['schemaClasses'] = [];
+  if (createDiffers) {
+    schemaClasses.push({
+      name: `${entity}NormalCreate`,
+      doc: 'Normal API create gövdesi: ownership alanı auth\'tan gelir, `adminOnly` alanlar yok.',
+      lines: nCreateIdx.map((i) => classFieldLine(createLines[i]))
+    });
+  }
+  if (updateDiffers) {
+    schemaClasses.push({
+      name: `${entity}NormalUpdate`,
+      doc: 'Normal API kısmi güncellemesi (JSON Merge Patch): ownership ve `adminOnly` alanlar yok.',
+      lines: nUpdateIdx.map((i) => classFieldLine(updateLines[i]))
+    });
+  }
+  if (filtersDiffer) {
+    schemaClasses.push({
+      name: `${entity}NormalFilters`,
+      doc: 'Normal API filtreleri: ownership alanı filtre değildir (kapsam auth kullanıcısı).',
+      lines: nFilterIdx.map((i) => classFieldLine(filterLines[i]))
+    });
+  }
+  const nCreateClass = createDiffers ? `${entity}NormalCreate` : `${entity}Create`;
+  const nUpdateClass = updateDiffers ? `${entity}NormalUpdate` : `${entity}Update`;
+  const nListBody = filtersDiffer ? `${entity}NormalListBody` : `${entity}ListBody`;
+
+  const nServiceLines: string[] = [];
+  if (nScope) {
+    typeChecking.add('bson', 'ObjectId');
+    nServiceLines.push(
+      '',
+      `    # Normal API kapsamı (ownership \`${nScope.kind}\`): router auth kullanıcısını verir; admin servisinde \`None\`.`,
+      '    owner_id: ObjectId | None = None',
+      '',
+      '    def scope(self, query: Doc) -> Doc:',
+      '        if self.owner_id is None:',
+      '            return query',
+      ...(nScope.kind === 'self'
+        ? ['        # `$and`: istenen `_id` (getOne / update / delete) ezilmez, iki koşul birlikte aranır.', '        return {"$and": [query, {"_id": self.owner_id}]}']
+        : [`        return {**query, ${pyStr(nScope.field!)}: self.owner_id}`])
+    );
+  }
+
+  const nImports = new PyImports()
+    .add('typing', 'Annotated')
+    .add('fastapi', 'APIRouter', 'Depends')
+    .add(`${pkg}.api.deps`, 'DbDep')
+    .add(`${pkg}.core.http.contract`, 'ContractResponse', 'ContractRoute', 'contract_ok')
+    .add(mod('schemas_generated'), `${entity}Row`)
+    .add(mod('service'), service, `build_${folder}_service`);
+  if (surface.requiresAuth) nImports.add(`${pkg}.api.deps`, 'UserDep').add(crud, 'set_current_actor');
+  if (nScope) nImports.add('bson', 'ObjectId');
+  if (nOps.list) nImports.add('fastapi', 'Body').add(crud, 'PaginatedList').add(mod('schemas_generated'), nListBody);
+  if (nOps.create) nImports.add(mod('schemas_generated'), nCreateClass, ...(createDiffers ? [`${entity}Create`] : []));
+  if (nOps.update) nImports.add(mod('schemas_generated'), nUpdateClass, ...(updateDiffers ? [`${entity}Update`] : []));
+  if (nOps.create || nOps.update || nOps.delete) nImports.add(`${crud}.messages`, 'crud_text');
+  const nServiceBody = !surface.requiresAuth
+    ? [`return build_${folder}_service(db)`]
+    : [
+        "# Hook'lar isteği yapanı `current_actor()` ile okur (ör. `createdBy`).",
+        'set_current_actor(user.id)',
+        ...(nScope ? [`service = build_${folder}_service(db)`, 'service.owner_id = ObjectId(user.id)', 'return service'] : [`return build_${folder}_service(db)`])
+      ];
+  const sentLine = 'sent = {name: getattr(body, name) for name in body.model_fields_set}';
+  const nCreateLines = createDiffers
+    ? [
+        '# Doğrulanmış normal gövde → servis gövdesi: gönderilen alanlar aynen, ownership auth\'tan.',
+        sentLine,
+        pyCall(`data = ${entity}Create.model_construct`, ['**sent', ...(nScope?.kind === 'field' ? [`${nScope.field}=service.owner_id`] : [])], '    ').trimStart(),
+        'return contract_ok(await service.create(data), crud_text("created"))'
+      ]
+    : ['return contract_ok(await service.create(body), crud_text("created"))'];
+  const nUpdateLines = updateDiffers
+    ? [
+        '# Doğrulanmış normal gövde → servis gövdesi: yalnız gönderilen alanlar (Merge Patch).',
+        sentLine,
+        pyCall(`data = ${entity}Update.model_construct`, ['**sent'], '    ').trimStart(),
+        'return contract_ok(await service.update(id, data), crud_text("updated"))'
+      ]
+    : ['return contract_ok(await service.update(id, body), crud_text("updated"))'];
+  const normal: PythonNormalContext = {
+    has: hasNormal,
+    ops: nOps,
+    dropped: surface.dropped,
+    dropReason,
+    requiresAuth: surface.requiresAuth,
+    scope: nScope,
+    createClass: nCreateClass,
+    updateClass: nUpdateClass,
+    filtersClass: filtersDiffer ? `${entity}NormalFilters` : `${entity}Filters`,
+    listBodyClass: nListBody,
+    createConverts: createDiffers,
+    updateConverts: updateDiffers,
+    schemaClasses,
+    listBodyAlias: filtersDiffer ? `${entity}NormalListBody = ListBody[${entity}NormalFilters]` : undefined,
+    serviceLines: nServiceLines,
+    test: {
+      anyClosed: NORMAL_OPERATIONS.some((op) => !nOps[op]),
+      ownerField: nScope?.kind === 'field' ? nScope.field : undefined,
+      self: nScope?.kind === 'self',
+      rejectedCreate: namesTuple('REJECTED_CREATE', nOps.create ? createFields.filter((f) => !nCreateNames.has(f.name)).map((f) => f.name) : []),
+      rejectedUpdate: namesTuple('REJECTED_UPDATE', nOps.update ? updateFields.filter((f) => !nUpdateNames.has(f.name)).map((f) => f.name) : [])
+    },
+    router: {
+      imports: nImports.render(),
+      serviceDef: pyDef('async def _service', ['db: DbDep', ...(surface.requiresAuth ? ['user: UserDep'] : [])], service),
+      serviceLines: nServiceBody,
+      listDecorator: deco('post', '/get-all', page),
+      listDef: pyDef(`async def list_${folder}`, ['service: ServiceDep', `body: Annotated[${nListBody} | None, Body()] = None`], page),
+      getDecorator: deco('get', '/{id}', row),
+      getDef: pyDef(`async def get_${singular}`, ['id: str', 'service: ServiceDep'], row),
+      createDecorator: deco('post', '/create', row),
+      createDef: pyDef(`async def create_${singular}`, [`body: ${nCreateClass}`, 'service: ServiceDep'], row),
+      createBody: nCreateLines,
+      updateDecorator: deco('post', '/update/{id}', row),
+      updateDef: pyDef(`async def update_${singular}`, ['id: str', `body: ${nUpdateClass}`, 'service: ServiceDep'], row),
+      updateBody: nUpdateLines,
+      deleteDecorator: deco('delete', '/{id}', 'ContractResponse[None]'),
+      deleteDef: pyDef(`async def delete_${singular}`, ['id: str', 'service: ServiceDep'], 'ContractResponse[None]')
+    }
+  };
+
 
   return {
     pkg,
@@ -1001,7 +1215,8 @@ function buildModuleContext(pkg: string, info: ModelInfo, infos: Map<string, Mod
       hooksImport: new PyImports().add('typing', 'TYPE_CHECKING').add(mod('service_generated'), `${entity}HooksBase`).render(),
       serviceImports: kServiceImports.render()
     },
-    test
+    test,
+    normal
   };
 }
 

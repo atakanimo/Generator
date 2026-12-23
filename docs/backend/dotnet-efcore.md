@@ -73,7 +73,7 @@ Adlar (`dotnetModuleNames`): entity tekil (`Document`), klasör çoğul (`Docume
 | Katman | G (her generate'te yeniden yazılır) | K (bir kez oluşturulur) |
 | --- | --- | --- |
 | Domain | `<E>.cs`: entity, enum'lar (`JsonStringEnumMemberName` = `enum.values` yazımı), gömülü obje sınıfları | `<E>.Custom.cs` |
-| Application | `<E>Dtos.cs` (Row, populate record'ları, Filters, normal + admin Create / Update), `<E>Validators.cs`, `<E>Filters.cs` (SortMap + filtreler), `<E>Projections.cs` (`Row`, `WriteRow`), `I<E>Service.cs` (normal + admin interface), `<E>Service.cs`, `<E>AdminService.cs` | `I<E>Service.Custom.cs`, `<E>Service.Custom.cs`, `<E>Hooks.cs` |
+| Application | `<E>Dtos.cs` (Row, populate record'ları, Filters, gerekirse NormalFilters, normal + admin Create / Update), `<E>Validators.cs`, `<E>Filters.cs` (SortMap + filtreler), `<E>Projections.cs` (`Row`, `WriteRow`), `I<E>Service.cs` (normal + admin interface), `<E>Service.cs`, `<E>AdminService.cs` | `I<E>Service.Custom.cs`, `<E>Service.Custom.cs`, `<E>Hooks.cs` |
 | Infrastructure | `<E>Configuration.cs` | `<E>Configuration.Custom.cs` |
 | Api | `<E>Endpoints.cs` (yalnızca izinli `normalOperations`), `<E>AdminEndpoints.cs` | `<E>Endpoints.Custom.cs` (normal + admin `MapCustom`) |
 
@@ -89,7 +89,7 @@ Normal servis, DTO'lar ve uç dosyası `normalOperations: []` iken de üretilir;
 | --- | --- |
 | Ek servis metodu | `<E>Service.Custom.cs` + imza `I<E>Service.Custom.cs` |
 | Ek uç / aksiyon | `<E>Endpoints.Custom.cs` → `MapCustom(group)` (generated `/{id}` uçlarından önce) |
-| Ek filtre | `partial record <E>Filters` + `ApplyCustomFilters` |
+| Ek filtre | `partial record <E>Filters` + `ApplyCustomFilters`; normal API'de de açılacaksa `partial record <E>NormalFilters`'a aynı property + `MapCustom(ref filters)` |
 | Entity ekleri | `<E>.Custom.cs` |
 | EF yapılandırması | `<E>Configuration.Custom.cs` → `ConfigureCustom` |
 | Ek doğrulama | validator'ların `partial void ConfigureCustom()` |
@@ -108,7 +108,8 @@ Hook'lar: `I<E>Hooks` (normal) ve `I<E>AdminHooks` (admin), `ServiceHooks<…>`'
 ## Normal API ve ownership
 
 - Ownership: `model.ownership.kind`, yoksa `userId` reference alanı varsa `field`.
-- `field`: normal serviste `Scope()` → `x.UserId == currentUser.Id`; create `UserId`'yi auth'tan yazar; `userId` normal body'de yok (400), normal filtrede yok sayılır. Admin API kabul eder.
+- `field`: normal serviste `Scope()` → `x.UserId == currentUser.Id`; create `UserId`'yi auth'tan yazar; `userId` normal body'de ve normal filtrede yok (400). Admin API kabul eder.
+- Normal liste filtreleri (api-contract §2): `id`, zaman damgaları ve `resolveNormalApi().filterFields` (`searchable: true`, owner değil). Admin filtresinden farklıysa `<E>NormalFilters` üretilir (+ `<E>NormalListBodyValidator`); normal `get-all` onu bağlar (strict: başka anahtar 400) ve `ToFilters()` ile `<E>Filters`'a çevirip servise verir. Servis, hook'lar ve `ApplyFilters` tek `<E>Filters` tipiyle kalır.
 - `self`: `Scope()` → `x.Id == currentUser.Id`; normal create kapalı.
 - Sözleşme süzmesi: ownership yoksa normal yazma işlemleri, `self`'te create üretilmez; generate notunda bildirilir.
 - Auth: `api.requiresAuth === false` ve yazma / ownership yoksa anonim, aksi halde `RequireAuthorization()`. Admin uçları `Admin` policy. Auth katmanlı host'ta (bootstrap) `OnTokenValidated` kullanıcıyı DB'den yükler (yoksa 401, `suspended` 403) ve `role` claim'ini DB'deki rolle değiştirir; ayrıntı [auth.md](auth.md).
@@ -142,7 +143,7 @@ Veritabanında saklama sağlayıcıya göre:
 | `decimal` | `numeric` (yazılan ölçek) | `decimal(38, 18)`, okunan sondaki sıfırlar olmadan | Decimal128 |
 | `date` | `timestamptz` | `datetimeoffset` | BSON date |
 
-Diğer kurallar: strict body (`UnmappedMemberHandling.Disallow`; `id` / `_id` → 400), liste `POST get-all` (`limit` 100'e kırpılır, `page < 1` → 400, `sortBy` beyaz liste dışı → 400), varsayılan sıralama `createdAt desc, id desc`, tarih çıkışı `…​.fffZ`, `hidden` alan Row'da / populate'te / filtrede / sıralamada yok, `adminOnly` yalnızca admin body'de, doldurulmamış opsiyonel alan `null`. Kısmi update JSON Merge Patch'tir (api-contract §5): gönderilmeyen alan değişmez, opsiyonel alana `null` `NULL` yazar, zorunlu alana / listeye `null` 400; update gövdesi `PatchBody`'den türer, `Has(nameof(X))` alanın gönderildiğini söyler.
+Diğer kurallar: strict body (`UnmappedMemberHandling.Disallow`; `id` / `_id` → 400), liste `POST get-all` (`limit` 100'e kırpılır, yoksa ya da `< 1` ise 50 (`ListDefaults.ClampLimit`; validator `limit`'i reddetmez), `page < 1` → 400, `sortBy` beyaz liste dışı → 400), varsayılan sıralama `createdAt desc, id desc`, tarih çıkışı `…​.fffZ`, `hidden` alan Row'da / populate'te / filtrede / sıralamada yok, `adminOnly` yalnızca admin body'de, doldurulmamış opsiyonel alan `null`. Kısmi update JSON Merge Patch'tir (api-contract §5): gönderilmeyen alan değişmez, opsiyonel alana `null` `NULL` yazar, zorunlu alana / listeye `null` 400; update gövdesi `PatchBody`'den türer, `Has(nameof(X))` alanın gönderildiğini söyler.
 
 ## Export (CSV, PY12)
 

@@ -55,7 +55,7 @@ public static class QueryableExtensions
     public static async Task<PaginatedList<TRow>> ToPaginatedListAsync<TRow>(
         this IQueryable<TRow> query, int? page, int? limit, CancellationToken cancellationToken)
     {
-        var currentLimit = limit ?? ListDefaults.Limit;
+        var currentLimit = ListDefaults.ClampLimit(limit);
         var currentPage = page ?? ListDefaults.Page;
         var skip = (currentPage - 1) * currentLimit;
 

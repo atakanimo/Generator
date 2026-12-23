@@ -71,7 +71,7 @@ await call(tb, 'POST', '/api/user-notes/create', { text: 'note B' });
 r = await call(ta, 'POST', '/api/user-notes/get-all', {});
 check('field: list only own', r.j?.data?.total === 1 && r.j.data.items[0].id === na.id, r);
 r = await call(ta, 'POST', '/api/user-notes/get-all', { filters: { userId: b.id } });
-check('field: userId filter ignored on normal API', r.j?.data?.total === 1 && r.j.data.items[0].id === na.id, r);
+check('field: userId filter on normal API → 400 (not a normal filter, strict)', r.s === 400, r);
 check('field: other user getOne → 404', (await call(tb, 'GET', `/api/user-notes/${na.id}`)).s === 404);
 check('field: other user update → 404', (await call(tb, 'POST', `/api/user-notes/update/${na.id}`, { text: 'hack' })).s === 404);
 check('field: other user delete → 404', (await call(tb, 'DELETE', `/api/user-notes/${na.id}`)).s === 404);

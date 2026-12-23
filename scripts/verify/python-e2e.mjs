@@ -8,7 +8,8 @@
  *                            assets = AlphaTerminal.
  *  3. `python-import.mjs`    Pydantic import, scan, round trip, AlphaTerminal copy, extra-field report.
  *  4. Parity (`dotnet-e2e.mjs --python-only`): `contract-parity --suite subscription-plans` (AlphaTerminal API vs the
- *     .NET `python-parity` host) and `--suite golden-models` (generated Python golden host vs the .NET `models` host).
+ *     .NET `python-parity` host), `--suite golden-models` (generated Python golden host vs the .NET `models` host) and
+ *     `--suite normal-api` (the normal API of the same two hosts).
  *     `regen-dotnet.mjs <label>` rebuilds those .NET hosts first (the generators may have changed); `--reuse-dotnet`
  *     skips it when `out/dotnet/<label>/{models,python-parity}` exist.
  *

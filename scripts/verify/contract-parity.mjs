@@ -21,6 +21,12 @@
  *    `models/` host of `regen-dotnet.mjs` (Postgres). Both empty at start; one token serves both (`sub` + `role`).
  *      PYTHON_BASE=http://localhost:5196 DOTNET_BASE=… JWT_SECRET=… JWT_ISSUER=… JWT_AUDIENCE=… \
  *      node scripts/verify/contract-parity.mjs --suite golden-models
+ *  - `normal-api` (plan python-normal-api §4): the same two hosts, normal API (Python `/api/v1/<kebab>`, .NET
+ *    `/api/<kebab>`): open / closed operations, auth, ownership `field` / `self`, strict bodies, reads, writes.
+ *      PYTHON_BASE=… DOTNET_BASE=… JWT_SECRET=… JWT_ISSUER=… JWT_AUDIENCE=… node scripts/verify/contract-parity.mjs --suite normal-api
+ *    Express ↔ .NET with the same scenarios (`express-normal-e2e.mjs` starts both hosts and calls this):
+ *      NORMAL_API_STACKS=express,dotnet EXPRESS_BASE=… EXPRESS_NORMAL_ADMIN_ID=… EXPRESS_NORMAL_USER_ID=… DOTNET_BASE=… \
+ *      DOTNET_MISSING_ID=<24 hex for a MongoDB host> JWT_SECRET=… JWT_ISSUER=… JWT_AUDIENCE=… node scripts/verify/contract-parity.mjs --suite normal-api
  *
  * Known, accepted differences are listed per suite; anything else fails.
  */
@@ -527,7 +533,183 @@ async function goldenModelsSuite() {
   await scenario('getOne template after delete', (s, c) => call(s, 'GET', `${p(s, 'templates')}/${c.tplId}`));
 }
 
-const suites = { symbols: symbolsSuite, 'subscription-plans': subscriptionPlansSuite, 'golden-models': goldenModelsSuite };
+/**
+ * `normal-api` (plan python-normal-api §4): the normal (mobile / public) API of the golden set, Python
+ * (`/api/v1/<kebab>`) vs .NET (`/api/<kebab>`), same hosts as `golden-models`. Covers open / closed operations
+ * (`resolveNormalApi`), auth (401 vs public), ownership `field` (`UserNotes.userId`: scope, 404 on another user's record,
+ * owner from auth, owner / `adminOnly` in the body 400) and `self` (`Users`), strict bodies, `hidden` / `detailOnly`
+ * on reads, `uiMessage` on writes and the update `null` rule on a normal update route.
+ *
+ * `NORMAL_API_STACKS` picks the two stacks (default `python,dotnet`). `express,dotnet` runs the same scenarios between
+ * an Express host and the .NET host (`express-normal-e2e.mjs`): Express routes `/api/<kebab>` and `/api/<kebab>/admin`;
+ * its auth middleware reads `sub` and takes the role from `users` (the script inserts the token users); its `Users` is
+ * the auth layer's locked model (no `password` in the admin body, extra auth fields compared as drift).
+ */
+async function normalApiSuite() {
+  const all = {
+    express: {
+      base: process.env.EXPRESS_BASE ?? 'http://localhost:5201',
+      path: (r) => `/api/${r}`,
+      admin: (r) => `/api/${r}/admin`,
+      missingId: 'ffffffffffffffffffffffff',
+      tokens: {
+        admin: sign({ ...contractClaims, sub: process.env.EXPRESS_NORMAL_ADMIN_ID ?? '65f0000000000000000000b1' }),
+        user: sign({ ...contractClaims, sub: process.env.EXPRESS_NORMAL_USER_ID ?? '65f0000000000000000000b2' })
+      },
+      userBody: (email, name) => ({ email, name }),
+      drift: ['status', 'emailVerified', 'provider', 'providerUserId', 'lastLoginAt', 'deletedAt']
+    },
+    python: {
+      base: process.env.PYTHON_BASE ?? 'http://localhost:5196',
+      path: (r) => `/api/v1/${r}`,
+      admin: (r) => `/api/v1/admin-crud/${r}`,
+      missingId: 'ffffffffffffffffffffffff',
+      tokens: {
+        admin: sign({ ...contractClaims, sub: process.env.PYTHON_GOLDEN_ADMIN_ID ?? '65f0000000000000000000a1', role: 'admin' }),
+        user: sign({ ...contractClaims, sub: process.env.PYTHON_GOLDEN_USER_ID ?? '65f0000000000000000000a2' })
+      }
+    },
+    dotnet: {
+      ...dotnetStack({}),
+      path: (r) => `/api/${r}`,
+      admin: (r) => `/api/${r}/admin`,
+      // A MongoDB / ObjectId .NET host (express-normal-e2e) needs a 24-hex missing id.
+      ...(process.env.DOTNET_MISSING_ID ? { missingId: process.env.DOTNET_MISSING_ID } : {})
+    }
+  };
+  const picked = (process.env.NORMAL_API_STACKS ?? 'python,dotnet').split(',').map((s) => s.trim());
+  if (picked.length !== 2 || picked.some((k) => !all[k])) throw new Error(`NORMAL_API_STACKS: iki stack (express | python | dotnet), verilen ${picked}`);
+  const stacks = Object.fromEntries(picked.map((k) => [k, all[k]]));
+  driftFields = new Set(picked.flatMap((k) => all[k].drift ?? []));
+  const userBody = (s, email, name) => (s.userBody ? s.userBody(email, name) : { email, password: 'secret', name });
+  const scenario = makeScenario(stacks, {});
+  const tag = randomUUID().slice(0, 8);
+  const p = (s, r) => s.path(r);
+  const idOf = (c, key) => (r) => {
+    c[key] = r.json?.data?.id;
+    return r;
+  };
+  const userToken = (s, key, id) => {
+    s.tokens[key] = sign({ ...contractClaims, sub: id ?? randomUUID() });
+  };
+
+  // Setup through the admin API: two users (their ids are the token subjects), an event type, a document.
+  await scenario('setup: admin creates user A', (s, c) =>
+    call(s, 'POST', `${s.admin('users')}/create`, userBody(s, `na-${tag}@x.io`, 'A')).then((r) => {
+      c.aId = r.json?.data?.id;
+      userToken(s, 'a', c.aId);
+      return r;
+    }));
+  await scenario('setup: admin creates user B', (s, c) =>
+    call(s, 'POST', `${s.admin('users')}/create`, userBody(s, `nb-${tag}@x.io`, 'B')).then((r) => {
+      c.bId = r.json?.data?.id;
+      userToken(s, 'b', c.bId);
+      return r;
+    }));
+  await scenario('setup: admin creates event type', (s, c) => call(s, 'POST', `${s.admin('event-types')}/create`, { name: `net-${tag}`, description: 'd' }).then(idOf(c, 'etId')));
+  await scenario('setup: admin creates document', (s, c) =>
+    // `type` is unique: `golden-models` (same hosts, run first) took `kvkk`.
+    call(s, 'POST', `${s.admin('documents')}/create`, { type: 'gizlilik', title: `nd-${tag}`, content: 'body' }).then(idOf(c, 'docId')));
+  await scenario('setup: admin creates template', (s, c) => call(s, 'POST', `${s.admin('templates')}/create`, { name: `nt-${tag}`, eventTypeId: c.etId }));
+
+  // Public models (`requiresAuth: false`): list + getOne, writes closed.
+  await scenario('public list without token (event-types)', (s) => call(s, 'POST', `${p(s, 'event-types')}/get-all`, {}, null));
+  await scenario('public getOne without token (event-types)', (s, c) => call(s, 'GET', `${p(s, 'event-types')}/${c.etId}`, undefined, null));
+  await scenario('public getOne with a token (event-types)', (s, c) => call(s, 'GET', `${p(s, 'event-types')}/${c.etId}`, undefined, 'user'));
+  await scenario('public getOne missing id', (s) => call(s, 'GET', `${p(s, 'event-types')}/${s.missingId}`, undefined, null));
+  await scenario('public list without token (reminders)', (s) => call(s, 'POST', `${p(s, 'reminders')}/get-all`, { filters: { title: tag } }, null));
+  for (const [name, method, path] of [['create', 'POST', '/create'], ['update', 'POST', '/update/ID'], ['delete', 'DELETE', '/ID']]) {
+    await scenario(`public ${name} closed (event-types)`, async (s, c) =>
+      notExposed(await call(s, method, `${p(s, 'event-types')}${path.replace('ID', c.etId)}`, method === 'DELETE' ? undefined : { name: 'x' }, 'user')));
+  }
+  await scenario('public list unknown body key', (s) => call(s, 'POST', `${p(s, 'event-types')}/get-all`, { unknown: 1 }, null));
+  await scenario('public list unknown filter', (s) => call(s, 'POST', `${p(s, 'event-types')}/get-all`, { filters: { unknown: 1 } }, null));
+  await scenario('public list filter', (s) => call(s, 'POST', `${p(s, 'event-types')}/get-all`, { filters: { name: `net-${tag}` } }, null));
+  await scenario('reminders filter by field without `searchable`', (s) => call(s, 'POST', `${p(s, 'reminders')}/get-all`, { filters: { code: 'x' } }, null));
+
+  // Auth, no ownership: reads only (writes dropped by the contract).
+  await scenario('auth list without token (documents)', (s) => call(s, 'POST', `${p(s, 'documents')}/get-all`, {}, null));
+  await scenario('auth getOne without token (documents)', (s, c) => call(s, 'GET', `${p(s, 'documents')}/${c.docId}`, undefined, null));
+  await scenario('auth list detailOnly null (documents)', async (s, c, key) => {
+    const r = await call(s, 'POST', `${p(s, 'documents')}/get-all`, { filters: { title: `nd-${tag}` } }, 'user');
+    const row = r.json?.data?.items?.[0];
+    expectValue('auth list detailOnly null (documents)', key, r.status === 200 && row && row.content == null, JSON.stringify(row));
+    return r;
+  });
+  await scenario('auth getOne detailOnly value (documents)', async (s, c, key) => {
+    const r = await call(s, 'GET', `${p(s, 'documents')}/${c.docId}`, undefined, 'user');
+    expectValue('auth getOne detailOnly value (documents)', key, r.json?.data?.content === 'body', JSON.stringify(r.json?.data));
+    return r;
+  });
+  // Own rows only: `golden-models` leaves a template whose event type Python deleted (its known difference).
+  await scenario('auth list populated (templates)', (s) => call(s, 'POST', `${p(s, 'templates')}/get-all`, { filters: { name: `nt-${tag}` } }, 'user'));
+  await scenario('auth list (membership-plans)', (s) => call(s, 'POST', `${p(s, 'membership-plans')}/get-all`, {}, 'user'));
+  for (const [name, method, path] of [['create', 'POST', '/create'], ['update', 'POST', '/update/ID'], ['delete', 'DELETE', '/ID']]) {
+    await scenario(`${name} dropped without ownership (documents)`, async (s, c) =>
+      notExposed(await call(s, method, `${p(s, 'documents')}${path.replace('ID', c.docId)}`, method === 'DELETE' ? undefined : { title: 'x' }, 'user')));
+  }
+
+  // Ownership `field` (UserNotes.userId).
+  const notes = (s) => p(s, 'user-notes');
+  await scenario('note create without token', (s) => call(s, 'POST', `${notes(s)}/create`, { text: 'x' }, null));
+  await scenario('note create (A, owner from auth)', async (s, c, key) => {
+    const r = await call(s, 'POST', `${notes(s)}/create`, { text: `note A ${tag}` }, 'a');
+    c.noteA = r.json?.data?.id;
+    expectValue('note create (A, owner from auth)', key, r.json?.data?.userId === c.aId && r.json?.data?.pinned === false, JSON.stringify(r.json?.data));
+    return r;
+  });
+  await scenario('note create (B)', (s, c) => call(s, 'POST', `${notes(s)}/create`, { text: `note B ${tag}` }, 'b').then(idOf(c, 'noteB')));
+  await scenario('note create owner field in body', (s, c) => call(s, 'POST', `${notes(s)}/create`, { text: 'x', userId: c.bId }, 'a'));
+  await scenario('note create adminOnly field in body', (s) => call(s, 'POST', `${notes(s)}/create`, { text: 'x', pinned: true }, 'a'));
+  await scenario('note create unknown key', (s) => call(s, 'POST', `${notes(s)}/create`, { text: 'x', unknown: 1 }, 'a'));
+  await scenario('note create missing required', (s) => call(s, 'POST', `${notes(s)}/create`, {}, 'a'));
+  await scenario('note list without token', (s) => call(s, 'POST', `${notes(s)}/get-all`, {}, null));
+  await scenario('note list (A sees only own)', async (s, c, key) => {
+    const r = await call(s, 'POST', `${notes(s)}/get-all`, {}, 'a');
+    const items = r.json?.data?.items ?? [];
+    expectValue('note list (A sees only own)', key, r.json?.data?.total === 1 && items[0]?.id === c.noteA, JSON.stringify(r.json?.data));
+    return r;
+  });
+  await scenario('note list filter by owner field', (s, c) => call(s, 'POST', `${notes(s)}/get-all`, { filters: { userId: c.bId } }, 'a'));
+  await scenario('note list filter (text)', (s) => call(s, 'POST', `${notes(s)}/get-all`, { filters: { text: 'note' } }, 'a'));
+  await scenario('note getOne own (populated owner, no hidden field)', (s, c) => call(s, 'GET', `${notes(s)}/${c.noteA}`, undefined, 'a'));
+  await scenario("note getOne another user's record", (s, c) => call(s, 'GET', `${notes(s)}/${c.noteA}`, undefined, 'b'));
+  await scenario('note update own', (s, c) => call(s, 'POST', `${notes(s)}/update/${c.noteA}`, { text: `note A2 ${tag}` }, 'a'));
+  await scenario("note update another user's record", (s, c) => call(s, 'POST', `${notes(s)}/update/${c.noteA}`, { text: 'hack' }, 'b'));
+  await scenario('note update owner field in body', (s, c) => call(s, 'POST', `${notes(s)}/update/${c.noteA}`, { userId: c.bId }, 'a'));
+  await scenario('note update adminOnly field in body', (s, c) => call(s, 'POST', `${notes(s)}/update/${c.noteA}`, { pinned: true }, 'a'));
+  await scenario('note update unknown key', (s, c) => call(s, 'POST', `${notes(s)}/update/${c.noteA}`, { unknown: 1 }, 'a'));
+  await scenario('note update null required field', async (s, c, key) => {
+    const r = await call(s, 'POST', `${notes(s)}/update/${c.noteA}`, { text: null }, 'a');
+    expectValue('note update null required field', key, r.status === 400, `status ${r.status}, expected 400`);
+    return r;
+  });
+  await scenario('note update empty body (kept)', async (s, c, key) => {
+    const r = await call(s, 'POST', `${notes(s)}/update/${c.noteA}`, {}, 'a');
+    expectValue('note update empty body (kept)', key, r.json?.data?.text === `note A2 ${tag}`, JSON.stringify(r.json?.data));
+    return r;
+  });
+  await scenario("note delete another user's record", (s, c) => call(s, 'DELETE', `${notes(s)}/${c.noteA}`, undefined, 'b'));
+  await scenario('note delete own', (s, c) => call(s, 'DELETE', `${notes(s)}/${c.noteA}`, undefined, 'a'));
+  await scenario('note getOne after delete', (s, c) => call(s, 'GET', `${notes(s)}/${c.noteA}`, undefined, 'a'));
+  await scenario("note B's record untouched", (s, c) => call(s, 'GET', `${notes(s)}/${c.noteB}`, undefined, 'b'));
+
+  // Ownership `self` (Users): getOne + update on the user's own record; create dropped, list / delete not requested.
+  const users = (s) => p(s, 'users');
+  await scenario('self getOne without token', (s, c) => call(s, 'GET', `${users(s)}/${c.aId}`, undefined, null));
+  await scenario('self getOne own (no hidden field)', (s, c) => call(s, 'GET', `${users(s)}/${c.aId}`, undefined, 'a'));
+  await scenario("self getOne another user's record", (s, c) => call(s, 'GET', `${users(s)}/${c.bId}`, undefined, 'a'));
+  await scenario('self update own', (s, c) => call(s, 'POST', `${users(s)}/update/${c.aId}`, { name: 'A2' }, 'a'));
+  await scenario("self update another user's record", (s, c) => call(s, 'POST', `${users(s)}/update/${c.bId}`, { name: 'x' }, 'a'));
+  await scenario('self update adminOnly field in body', (s, c) => call(s, 'POST', `${users(s)}/update/${c.aId}`, { role: 'admin' }, 'a'));
+  await scenario('self update unknown key', (s, c) => call(s, 'POST', `${users(s)}/update/${c.aId}`, { unknown: 1 }, 'a'));
+  await scenario('self update null required field', (s, c) => call(s, 'POST', `${users(s)}/update/${c.aId}`, { name: null }, 'a'));
+  await scenario('self create closed (dropped)', async (s) => notExposed(await call(s, 'POST', `${users(s)}/create`, { email: `z-${tag}@x.io`, password: 'p', name: 'z' }, 'a')));
+  await scenario('self list closed (not requested)', async (s) => notExposed(await call(s, 'POST', `${users(s)}/get-all`, {}, 'a')));
+  await scenario('self delete closed (not requested)', async (s, c) => notExposed(await call(s, 'DELETE', `${users(s)}/${c.aId}`, undefined, 'a')));
+}
+
+const suites = { symbols: symbolsSuite, 'subscription-plans': subscriptionPlansSuite, 'golden-models': goldenModelsSuite, 'normal-api': normalApiSuite };
 if (!suites[suiteName]) {
   console.error(`Bilinmeyen suite: ${suiteName} (${Object.keys(suites).join(', ')})`);
   process.exit(1);
