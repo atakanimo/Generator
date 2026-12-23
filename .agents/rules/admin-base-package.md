@@ -1,7 +1,9 @@
 ---
-description: `@atakanimo/ata-admin-base` package (React + MUI runtime for generated admin config)
-globs: packages/admin-base/**
-alwaysApply: false
+trigger: glob
+description: "`@atakanimo/ata-admin-base` package (React + MUI runtime for generated admin config)"
+globs: "packages/admin-base/**"
+paths:
+  - "packages/admin-base/**"
 ---
 
 # `@atakanimo/ata-admin-base`

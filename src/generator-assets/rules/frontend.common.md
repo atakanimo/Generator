@@ -1,15 +1,19 @@
 ---
-description: Admin, web ve mobil ortak — klasör ağacı, dosya adları, HTTP katmanı (services/api), istemci auth (G sarar K)
-globs:
-  - apps/admin/**/*.{ts,tsx}
-  - apps/web/**/*.{ts,tsx}
-  - apps/mobile/**/*.{ts,tsx}
-alwaysApply: false
+trigger: glob
+description: "Admin, web ve mobil ortak — klasör ağacı, dosya adları, HTTP katmanı (services/api), istemci auth (G sarar K)"
+globs: "apps/admin/**/*.ts, apps/admin/**/*.tsx, apps/web/**/*.ts, apps/web/**/*.tsx, apps/mobile/**/*.ts, apps/mobile/**/*.tsx"
+paths:
+  - "apps/admin/**/*.ts"
+  - "apps/admin/**/*.tsx"
+  - "apps/web/**/*.ts"
+  - "apps/web/**/*.tsx"
+  - "apps/mobile/**/*.ts"
+  - "apps/mobile/**/*.tsx"
 ---
 
 # Frontend — ortak (admin, web, mobil)
 
-Admin, web ve mobilde aynı olan kurallar. Uygulamaya özel kısım `frontend.admin.mdc`, `frontend.web.mdc`, `frontend.mobile.mdc`. Generator'ın bir çıktısı olan yerde (admin iskeleti, veri katmanı, `services/api/`, auth) Generator'ın adı ve yeri geçerlidir.
+Admin, web ve mobilde aynı olan kurallar. Uygulamaya özel kısım `frontend.admin.md`, `frontend.web.md`, `frontend.mobile.md`. Generator'ın bir çıktısı olan yerde (admin iskeleti, veri katmanı, `services/api/`, auth) Generator'ın adı ve yeri geçerlidir.
 
 ## Klasör ağacı
 

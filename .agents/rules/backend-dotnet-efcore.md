@@ -1,7 +1,14 @@
 ---
-description: .NET 10 + EF Core backend generation — host layout, G/K files, partial classes, services, database providers, parser markers, gates
-globs: src/main/generators/dotnet-efcore/**,src/main/templates/backend-dotnet-efcore/**,src/generator-assets/dotnet-efcore/**,src/main/parsers/dotnet/**,src/main/ipc/dotnetBackend.ts,src/shared/backendDatabase.ts
-alwaysApply: false
+trigger: glob
+description: ".NET 10 + EF Core backend generation — host layout, G/K files, partial classes, services, database providers, parser markers, gates"
+globs: "src/main/generators/dotnet-efcore/**, src/main/templates/backend-dotnet-efcore/**, src/generator-assets/dotnet-efcore/**, src/main/parsers/dotnet/**, src/main/ipc/dotnetBackend.ts, src/shared/backendDatabase.ts"
+paths:
+  - "src/main/generators/dotnet-efcore/**"
+  - "src/main/templates/backend-dotnet-efcore/**"
+  - "src/generator-assets/dotnet-efcore/**"
+  - "src/main/parsers/dotnet/**"
+  - "src/main/ipc/dotnetBackend.ts"
+  - "src/shared/backendDatabase.ts"
 ---
 
 # Backend: .NET 10 + EF Core

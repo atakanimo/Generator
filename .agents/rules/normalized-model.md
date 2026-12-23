@@ -1,7 +1,15 @@
 ---
-description: NormalizedModel v2, parser, manifest v3, model merge, model editor
-globs: src/shared/**,src/main/ipc/schemaParser.ts,src/main/ipc/modelCreator.ts,src/main/ipc/modelEditor.ts,src/main/utils/mongooseSchemaExtract.ts,src/main/utils/mongooseModelContext.ts,src/main/utils/manifestSnapshot.ts
-alwaysApply: false
+trigger: glob
+description: "NormalizedModel v2, parser, manifest v3, model merge, model editor"
+globs: "src/shared/**, src/main/ipc/schemaParser.ts, src/main/ipc/modelCreator.ts, src/main/ipc/modelEditor.ts, src/main/utils/mongooseSchemaExtract.ts, src/main/utils/mongooseModelContext.ts, src/main/utils/manifestSnapshot.ts"
+paths:
+  - "src/shared/**"
+  - "src/main/ipc/schemaParser.ts"
+  - "src/main/ipc/modelCreator.ts"
+  - "src/main/ipc/modelEditor.ts"
+  - "src/main/utils/mongooseSchemaExtract.ts"
+  - "src/main/utils/mongooseModelContext.ts"
+  - "src/main/utils/manifestSnapshot.ts"
 ---
 
 # NormalizedModel v2

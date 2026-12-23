@@ -1,7 +1,13 @@
 ---
-description: Express + Mongoose backend generation — files, custom blocks, hooks, core assets, ownership
-globs: src/main/generators/express-mongoose/**,src/main/ipc/backendGenerator.ts,src/main/templates/backend-express-mongoose/**,src/main/utils/**,src/generator-assets/express-mongoose/**
-alwaysApply: false
+trigger: glob
+description: "Express + Mongoose backend generation — files, custom blocks, hooks, core assets, ownership"
+globs: "src/main/generators/express-mongoose/**, src/main/ipc/backendGenerator.ts, src/main/templates/backend-express-mongoose/**, src/main/utils/**, src/generator-assets/express-mongoose/**"
+paths:
+  - "src/main/generators/express-mongoose/**"
+  - "src/main/ipc/backendGenerator.ts"
+  - "src/main/templates/backend-express-mongoose/**"
+  - "src/main/utils/**"
+  - "src/generator-assets/express-mongoose/**"
 ---
 
 # Backend: Express + Mongoose

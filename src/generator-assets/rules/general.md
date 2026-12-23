@@ -1,13 +1,13 @@
 ---
-description: Proje geneli — mimari, tek cevap sözleşmesi, hata, test, isimlendirme, doküman, git, log; proje haritası en altta
-alwaysApply: true
+trigger: always_on
+description: "Proje geneli — mimari, tek cevap sözleşmesi, hata, test, isimlendirme, doküman, git, log; proje haritası en altta"
 ---
 
 # Genel kurallar
 
-Kök bir Generator hostudur (`.generator/manifest.json`). Yeni kod doğru kökün altına yazılır; proje haritası en alttaki "Bu projeye özel" bölümündedir. Ayrıntı: `AtaProjectCommon.mdc`, `backend.mdc`, `frontend.common.mdc`, `frontend.admin.mdc`, `frontend.web.mdc`, `frontend.mobile.mdc`.
+Kök bir Generator hostudur (`.generator/manifest.json`). Yeni kod doğru kökün altına yazılır; proje haritası en alttaki "Bu projeye özel" bölümündedir. Ayrıntı: `AtaProjectCommon.md`, `backend.md`, `frontend.common.md`, `frontend.admin.md`, `frontend.web.md`, `frontend.mobile.md`.
 
-Kural dosyaları bütün projelerde ortaktır. Kaynak Generator `src/generator-assets/cursor-rules/`; projede yalnız her dosyanın en altındaki "Bu projeye özel" bölümü düzenlenir. Ortak kural değişikliği Generator'daki dosyada yapılır ve `node /Users/atakanatabey/Projects/AtaAllWorkspace/Generator/scripts/rules-sync.mjs --apply` ile projelere dağıtılır.
+Kural dosyaları bütün projelerde ortaktır. Kaynak Generator `src/generator-assets/rules/`; projede yalnız her dosyanın en altındaki "Bu projeye özel" bölümü düzenlenir. Ortak kural değişikliği Generator'daki dosyada yapılır ve `node <Generator>/scripts/rules-sync.mjs --apply` ile projelere dağıtılır.
 
 ## Architecture & Design
 

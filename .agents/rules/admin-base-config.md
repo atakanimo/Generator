@@ -1,7 +1,12 @@
 ---
-description: Admin FE output — `@atakanimo/ata-admin-base` resource config only (no page / table / modal code)
-globs: src/main/generators/AdminConfigGenerator.ts,src/main/generators/adminResourceConfig.ts,src/main/ipc/frontendGenerator.ts,src/main/utils/backendAppFile.ts
-alwaysApply: false
+trigger: glob
+description: "Admin FE output — `@atakanimo/ata-admin-base` resource config only (no page / table / modal code)"
+globs: "src/main/generators/AdminConfigGenerator.ts, src/main/generators/adminResourceConfig.ts, src/main/ipc/frontendGenerator.ts, src/main/utils/backendAppFile.ts"
+paths:
+  - "src/main/generators/AdminConfigGenerator.ts"
+  - "src/main/generators/adminResourceConfig.ts"
+  - "src/main/ipc/frontendGenerator.ts"
+  - "src/main/utils/backendAppFile.ts"
 ---
 
 # Admin FE config generation

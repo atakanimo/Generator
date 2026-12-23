@@ -1,6 +1,6 @@
 ---
-description: Generator code rules — NormalizedModel v2 only, no legacy, generated files, verification order, commit policy
-alwaysApply: true
+trigger: always_on
+description: "Generator code rules — NormalizedModel v2 only, no legacy, generated files, verification order, commit policy"
 ---
 
 # Generator core rules

@@ -1,7 +1,13 @@
 ---
-description: Generator Electron UI — Schema Designer, model editor, IPC
-globs: src/renderer/**,src/preload/**,src/main/index.ts,src/main/ipc/**,src/shared/ipcTypes.ts
-alwaysApply: false
+trigger: glob
+description: "Generator Electron UI — Schema Designer, model editor, IPC"
+globs: "src/renderer/**, src/preload/**, src/main/index.ts, src/main/ipc/**, src/shared/ipcTypes.ts"
+paths:
+  - "src/renderer/**"
+  - "src/preload/**"
+  - "src/main/index.ts"
+  - "src/main/ipc/**"
+  - "src/shared/ipcTypes.ts"
 ---
 
 # Generator UI

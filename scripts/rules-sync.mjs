@@ -1,23 +1,23 @@
 #!/usr/bin/env node
-// Ortak .cursor/rules dosyalarını Generator'dan host'lara yazar; işaretin altındaki "Bu projeye özel" bölümüne dokunmaz.
-import { existsSync, lstatSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'fs';
+// Ortak .agents/rules dosyalarını Generator'dan host'lara yazar (Antigravity oradan okur, Claude .claude/rules symlink'inden); işaretin altındaki "Bu projeye özel" bölümüne dokunmaz.
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, symlinkSync, unlinkSync, writeFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const source = join(root, 'src/generator-assets/cursor-rules');
+const source = join(root, 'src/generator-assets/rules');
 const MARKER = '<!-- rules-sync: bu satırın altı projeye aittir -->';
 const workspace = dirname(root);
-const DEFAULT_HOSTS = [['SharedFrame'], ['AlphaTerminal'], ['Varlik360', 'Varlik360-Backend-Admin'], ['CeyizDefterim']]
+const DEFAULT_HOSTS = [['SharedFrame'], ['AlphaTerminal'], ['Varlik360', 'Varlik360-Backend-Admin-App'], ['CeyizDefterim'], ['KombinApp']]
   .map((names) => names.map((name) => join(workspace, name)).find((dir) => existsSync(dir)) ?? join(workspace, names[0]));
-// Generator'ın kendi .cursor/rules klasöründe yalnız bu kopyalar durur.
-const SELF_FILES = ['AtaProjectCommon.mdc', 'frontend.admin.mdc'];
+// Generator'ın kendi .agents/rules klasöründe ortak olan yalnız bu kopyalardır.
+const SELF_FILES = ['AtaProjectCommon.md', 'frontend.admin.md'];
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
 const unknown = [...flags].filter((f) => !['--apply', '--force'].includes(f));
 if (unknown.length) {
-  console.error('Kullanım: node scripts/rules-sync.mjs [host…] [--apply] [--force]\n  host yoksa 4 proje + Generator. --apply yazar; --force işareti olmayan dosyanın üstüne yazar (eski içerik gider).');
+  console.error('Kullanım: node scripts/rules-sync.mjs [host…] [--apply] [--force]\n  host yoksa 5 proje + Generator. --apply yazar; --force işareti olmayan dosyanın üstüne yazar (eski içerik gider).');
   process.exit(1);
 }
 const apply = flags.has('--apply');
@@ -38,7 +38,7 @@ const splitAtMarker = (text) => {
   return i < 0 ? null : { head: text.slice(0, i + MARKER.length), tail: text.slice(i + MARKER.length) };
 };
 
-const sourceFiles = readdirSync(source).filter((f) => f.endsWith('.mdc'));
+const sourceFiles = readdirSync(source).filter((f) => f.endsWith('.md'));
 const heads = Object.fromEntries(
   sourceFiles.map((f) => {
     const parts = splitAtMarker(readFileSync(join(source, f), 'utf8').replace(/\r\n/g, '\n'));
@@ -49,19 +49,34 @@ const heads = Object.fromEntries(
 
 const filesFor = (host) => {
   if (resolve(host) === resolve(root)) return SELF_FILES;
-  const list = ['AtaProjectCommon.mdc', 'general.mdc', 'backend.mdc'];
-  if (['admin', 'web', 'mobile'].some((app) => existsSync(join(host, 'apps', app)))) list.push('frontend.common.mdc');
-  if (existsSync(join(host, 'apps/admin'))) list.push('frontend.admin.mdc');
-  if (existsSync(join(host, 'apps/web'))) list.push('frontend.web.mdc');
-  if (existsSync(join(host, 'apps/mobile'))) list.push('frontend.mobile.mdc');
+  const list = ['AtaProjectCommon.md', 'general.md', 'backend.md'];
+  if (['admin', 'web', 'mobile'].some((app) => existsSync(join(host, 'apps', app)))) list.push('frontend.common.md');
+  if (existsSync(join(host, 'apps/admin'))) list.push('frontend.admin.md');
+  if (existsSync(join(host, 'apps/web'))) list.push('frontend.web.md');
+  if (existsSync(join(host, 'apps/mobile'))) list.push('frontend.mobile.md');
   return list;
+};
+
+// Claude .agents/ okumaz; .claude/rules aynı klasöre bağlanır.
+const CLAUDE_LINK = '../.agents/rules';
+const syncClaudeLink = (host) => {
+  const link = join(host, '.claude/rules');
+  const stat = lstatSync(link, { throwIfNoEntry: false });
+  if (stat?.isSymbolicLink() && readlinkSync(link) === CLAUDE_LINK) return console.log('  aynı         .claude/rules');
+  if (stat) return console.log(`  çakışma      .claude/rules (atlandı; ${CLAUDE_LINK} symlink'i olmalı)`);
+  pending++;
+  console.log('  eksik        .claude/rules (symlink)');
+  if (!apply) return;
+  mkdirSync(dirname(link), { recursive: true });
+  symlinkSync(CLAUDE_LINK, link);
 };
 
 let pending = 0;
 for (const host of hosts.length ? hosts : [...DEFAULT_HOSTS, root]) {
-  const dir = join(host, '.cursor/rules');
+  const dir = join(host, '.agents/rules');
   console.log(`\n${host}`);
   const wanted = filesFor(host);
+  if (apply) mkdirSync(dir, { recursive: true });
   for (const file of wanted) {
     const target = join(dir, file);
     const current = existsSync(target) ? readFileSync(target, 'utf8').replace(/\r\n/g, '\n') : null;
@@ -84,8 +99,9 @@ for (const host of hosts.length ? hosts : [...DEFAULT_HOSTS, root]) {
     if (isLink) unlinkSync(target);
     writeFileSync(target, withHeader(withoutHeader(next)));
   }
+  syncClaudeLink(host);
   if (existsSync(dir)) {
-    for (const extra of readdirSync(dir).filter((f) => f.endsWith('.mdc') && !wanted.includes(f) && resolve(host) !== resolve(root))) {
+    for (const extra of readdirSync(dir).filter((f) => f.endsWith('.md') && !wanted.includes(f) && resolve(host) !== resolve(root))) {
       console.log(`  ortak değil  ${extra}`);
     }
   }

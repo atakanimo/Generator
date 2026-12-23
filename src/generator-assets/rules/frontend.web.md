@@ -1,13 +1,15 @@
 ---
-description: Web (apps/web) — dosya düzeni, Generator veri katmanı, API, servis, thunk, slice, sayfa akışı, i18n
-globs:
-  - apps/web/**/*.{ts,tsx}
-alwaysApply: false
+trigger: glob
+description: "Web (apps/web) — dosya düzeni, Generator veri katmanı, API, servis, thunk, slice, sayfa akışı, i18n"
+globs: "apps/web/**/*.ts, apps/web/**/*.tsx"
+paths:
+  - "apps/web/**/*.ts"
+  - "apps/web/**/*.tsx"
 ---
 
 # Frontend — apps/web
 
-Bu dosya yalnız web içindir. Admin `frontend.admin.mdc`, mobil `frontend.mobile.mdc`, proje geneli `general.mdc`. Web ve mobil aynı veri katmanını kullanır: servis + thunk + slice, `responseThunk` + `unwrap`. Sayfa / ekran akışı, servis, thunk, slice, destructuring ve i18n bölümleri iki dosyada aynı cümlelerdir.
+Bu dosya yalnız web içindir. Admin `frontend.admin.md`, mobil `frontend.mobile.md`, proje geneli `general.md`. Web ve mobil aynı veri katmanını kullanır: servis + thunk + slice, `responseThunk` + `unwrap`. Sayfa / ekran akışı, servis, thunk, slice, destructuring ve i18n bölümleri iki dosyada aynı cümlelerdir.
 
 HTTP, loading ve toast `services/api/api.generated.ts` içindedir (Generator, elle düzenlenmez). Thunk, slice ve sayfa bunları tekrarlamaz.
 
@@ -17,7 +19,7 @@ React 19, Vite, TypeScript, MUI (`@mui/material`) + Emotion, Redux Toolkit + rea
 
 ## Dosya düzeni
 
-Ortak ağaç, dosya adları ve HTTP katmanı `frontend.common.mdc`'dedir; Generator'ın çıktısı olan yer önceliklidir. Generator'ın çıktısı olmayan adlar bu blokta seçilmiştir ve admin iskeletiyle aynı tutulur.
+Ortak ağaç, dosya adları ve HTTP katmanı `frontend.common.md`'dedir; Generator'ın çıktısı olan yer önceliklidir. Generator'ın çıktısı olmayan adlar bu blokta seçilmiştir ve admin iskeletiyle aynı tutulur.
 
 ```
 src/
@@ -56,7 +58,7 @@ Generator web'de zorunlu değildir; elle yazılan modül aynı dosya şemasını
 
 ## Auth
 
-Auth Generator'dandır (`frontend.common.mdc` "Auth").
+Auth Generator'dandır (`frontend.common.md` "Auth").
 
 - G: `services/auth.service.generated.ts`, `store/thunks/auth.thunk.generated.ts`, `store/slices/auth.slice.generated.ts`.
 - K: `auth.service.ts`, `auth.thunk.ts` (`authExtension`: `canSignIn`, `onSession`, `onSignedOut`), `auth.slice.ts` (`authSliceExtension`). Projeye özel auth (ek alan, ek uç, plan bilgisi) yalnız buradadır.

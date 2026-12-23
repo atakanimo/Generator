@@ -1,12 +1,20 @@
 ---
-description: Python + FastAPI hosts made by the Generator — writing hand-written (K) code next to generated (G) files, module tests, gates; also the Python generator itself
-globs: src/main/generators/python-fastapi/**,src/main/templates/backend-python-fastapi/**,src/generator-assets/python-fastapi/**,src/main/parsers/python/**,src/main/ipc/pythonBackend.ts,**/src/*/modules/**/*.py,**/tests/modules/**/*.py
-alwaysApply: false
+trigger: glob
+description: "Python + FastAPI hosts made by the Generator — writing hand-written (K) code next to generated (G) files, module tests, gates; also the Python generator itself"
+globs: "src/main/generators/python-fastapi/**, src/main/templates/backend-python-fastapi/**, src/generator-assets/python-fastapi/**, src/main/parsers/python/**, src/main/ipc/pythonBackend.ts, **/src/*/modules/**/*.py, **/tests/modules/**/*.py"
+paths:
+  - "src/main/generators/python-fastapi/**"
+  - "src/main/templates/backend-python-fastapi/**"
+  - "src/generator-assets/python-fastapi/**"
+  - "src/main/parsers/python/**"
+  - "src/main/ipc/pythonBackend.ts"
+  - "**/src/*/modules/**/*.py"
+  - "**/tests/modules/**/*.py"
 ---
 
 # Backend: Python + FastAPI (hand-written code in generated hosts)
 
-Source: `docs/backend/python-fastapi.md`. Contract: `docs/api-contract.md`. Decisions: `docs/backend/python-fastapi.md` § Kararlar. A host may copy this file into its own `.cursor/rules/`.
+Source: `docs/backend/python-fastapi.md`. Contract: `docs/api-contract.md`. Decisions: `docs/backend/python-fastapi.md` § Kararlar. A host may copy this file into its own `.agents/rules/`.
 
 ## Files you may and may not edit
 

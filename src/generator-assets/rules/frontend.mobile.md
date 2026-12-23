@@ -1,13 +1,15 @@
 ---
-description: Mobil (apps/mobile) — dosya düzeni, Generator veri katmanı, API, servis, thunk, slice, ekran akışı, i18n
-globs:
-  - apps/mobile/**/*.{ts,tsx}
-alwaysApply: false
+trigger: glob
+description: "Mobil (apps/mobile) — dosya düzeni, Generator veri katmanı, API, servis, thunk, slice, ekran akışı, i18n"
+globs: "apps/mobile/**/*.ts, apps/mobile/**/*.tsx"
+paths:
+  - "apps/mobile/**/*.ts"
+  - "apps/mobile/**/*.tsx"
 ---
 
 # Frontend — apps/mobile
 
-Bu dosya yalnız mobil içindir. Admin `frontend.admin.mdc`, web `frontend.web.mdc`, proje geneli `general.mdc`. Web ve mobil aynı veri katmanını kullanır: servis + thunk + slice, `responseThunk` + `unwrap`. Sayfa / ekran akışı, servis, thunk, slice, destructuring ve i18n bölümleri iki dosyada aynı cümlelerdir.
+Bu dosya yalnız mobil içindir. Admin `frontend.admin.md`, web `frontend.web.md`, proje geneli `general.md`. Web ve mobil aynı veri katmanını kullanır: servis + thunk + slice, `responseThunk` + `unwrap`. Sayfa / ekran akışı, servis, thunk, slice, destructuring ve i18n bölümleri iki dosyada aynı cümlelerdir.
 
 HTTP, loading ve hata alert'i `services/api/api.generated.ts` içindedir (Generator, elle düzenlenmez). Thunk, slice ve ekran bunları tekrarlamaz.
 
@@ -17,7 +19,7 @@ React Native, TypeScript, React 19, React Navigation, Redux Toolkit + redux-pers
 
 ## Dosya düzeni
 
-Ortak ağaç, dosya adları ve HTTP katmanı `frontend.common.mdc`'dedir; Generator'ın çıktısı olan yer önceliklidir.
+Ortak ağaç, dosya adları ve HTTP katmanı `frontend.common.md`'dedir; Generator'ın çıktısı olan yer önceliklidir.
 
 ```
 src/
@@ -54,7 +56,7 @@ Generator mobilde zorunlu değildir; elle yazılan modül aynı dosya şemasın�
 
 ## Auth
 
-Auth Generator'dandır (`frontend.common.mdc` "Auth").
+Auth Generator'dandır (`frontend.common.md` "Auth").
 
 - G: `services/auth.service.generated.ts`, `store/thunks/auth.thunk.generated.ts`, `store/slices/auth.slice.generated.ts`.
 - K: `auth.service.ts`, `auth.thunk.ts` (`authExtension`: `canSignIn`, `onSession`, `onSignedOut`), `auth.slice.ts` (`authSliceExtension`). Projeye özel auth (ek alan, ek uç, plan bilgisi) yalnız buradadır.
