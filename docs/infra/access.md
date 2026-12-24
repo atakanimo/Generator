@@ -18,12 +18,12 @@ Ayrıntı: [servers.md](servers.md). Proje bazında deploy ve terminalden `.env`
 | --- | --- | --- |
 | Hostinger hPanel | hpanel.hostinger.com | Domainler, DNS, info@sharedframe.com mail kutusu |
 | Hetzner Cloud | console.hetzner.cloud | Sunucular, yedek, snapshot |
-| GitHub | github.com/atakanimo | Repolar: AlphaTerminal, CeyizDefterim, SharedFrame, Varlik360-Backend-Admin-App, Generator (hepsi private) |
+| GitHub | github.com/atakanimo | Repolar: AlphaTerminal, CeyizDefterim, KombinApp, SharedFrame, Varlik360-Backend-Admin-App, Generator (hepsi private) |
 | Jenkins | Bu Mac, http://127.0.0.1:8080 | Deploy job'ları |
 | Stripe | dashboard.stripe.com | SharedFrame ödemeleri, webhook |
 | Firebase | console.firebase.google.com | Varlik360 / CeyizDefterim push, App Distribution |
 | MongoDB Atlas | cloud.mongodb.com | Varlik360 veritabanı (`assetyApp`) |
-| Cloudflare R2 | dash.cloudflare.com | SharedFrame medya |
+| Cloudflare R2 | dash.cloudflare.com | SharedFrame medya; KombinApp fotoğrafları (`kombinapp` canlı, `kombinapp-test` Mac) |
 
 ## GitHub erişimi (Jenkins, bu Mac)
 
@@ -72,7 +72,9 @@ secrets/
 ├── ceyizdefterim/
 │   └── test-49.13.143.139/.env           ← /opt/ceyizdefterim/.env (yerelde .env yok)
 ├── kombin/
-│   └── test-49.13.143.139/.env           ← /opt/kombin/.env
+│   ├── local/.env                        ← KombinApp/.env
+│   ├── test-49.13.143.139/.env           ← /opt/kombin/.env
+│   └── kombin_app-20261224-2259.archive.gz ← sunucuya taşınmadan önceki Mac veritabanı yedeği
 ├── apple/                                ← Apple anahtarları (projeler arası ortak)
 └── jenkins/                              ← Jenkins'e girilen anahtarlar
 ```

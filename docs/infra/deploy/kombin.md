@@ -13,7 +13,14 @@ Nginx: `/etc/nginx/sites-enabled/kombin.conf`, sertifika `/etc/letsencrypt/live/
 
 ## R2 uyarısı
 
-Worker her gece 03:00 UTC'de, kendi veritabanında kaydı olmayan ve 24 saatten eski R2 fotoğraflarını siler (`cleanup_orphan_r2_uploads`). **İki ortam (Mac ve sunucu) aynı bucket'ı farklı veritabanlarıyla kullanmamalı; birbirlerinin fotoğraflarını silerler.** Mac'teki veri 2026-12-24'te sunucuya taşındı; `kombinapp` bucket'ının sahibi artık sunucudur. Mac'te worker'ı bu bucket'ın `R2_*` bilgileriyle çalıştırma.
+Worker her gece 03:00 UTC'de, kendi veritabanında kaydı olmayan ve 24 saatten eski R2 fotoğraflarını siler (`cleanup_orphan_r2_uploads`). **İki ortam (Mac ve sunucu) aynı bucket'ı farklı veritabanlarıyla kullanmamalı; birbirlerinin fotoğraflarını silerler.** Mac'teki veri 2026-12-24'te sunucuya taşındı; `kombinapp` bucket'ının sahibi artık sunucudur.
+
+| Ortam | Bucket | Nerede yazılı |
+| --- | --- | --- |
+| Sunucu | `kombinapp` | `/opt/kombin/.env` |
+| Mac | `kombinapp-test` | `KombinApp/.env` |
+
+İkisi de aynı R2 anahtarını kullanır (`kombinappToken`, bütün bucket'larda okuma / yazma). Ayrımı yalnız `R2_BUCKET_NAME` sağlar; Mac'te bu değeri `kombinapp` yapma. Koda koruma eklenmesi `KombinApp/docs/ajan-notlari.md` C-037'de istendi.
 
 ## Yayın
 
@@ -25,6 +32,8 @@ scripts/deploy.sh all      # ya da: api (worker dahil) | admin | sync
 ```
 
 `KombinApp/Jenkinsfile` hazır; Jenkins job'u ve repo deploy key'i henüz yok.
+
+Docker dosyaları, yerelde Docker ile açma ve veri taşıma adımları: [`KombinApp/docs/docker.md`](../../../../KombinApp/docs/docker.md).
 
 ## Yedek
 
@@ -46,3 +55,33 @@ scp root@49.13.143.139:/opt/kombin/.env ~/Documents/Project/Atakan/Generator/sec
 ```
 
 `MONGO_PASSWORD` yalnız ilk kurulumda uygulanır; sonradan `.env`'de değiştirmek bağlantıyı koparır.
+
+### Dış servisler
+
+| Ayar | Değer | Not |
+| --- | --- | --- |
+| `SMTP_*`, `MAIL_FROM` | `smtp.gmail.com:587`, Varlik360 ile aynı Gmail hesabı | Uygulama şifresi değişirse iki projede de güncellenir. Şifre boşluksuz yazılır (Varlik360 `.env`'indeki kopyada görünmez boşluk var) |
+| `GOOGLE_CLIENT_IDS` | iOS istemcisi | Android ve web istemcisi yok |
+| `APPLE_CLIENT_IDS` | `com.atakan.kombin` | iOS bundle id |
+| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | boş | Hesap silinince Apple bağlantısı iptal edilmez; App Store'dan önce doldurulmalı |
+| `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` | dolu | Kullanılan model admin panelden seçilir |
+
+## Mobil
+
+Bundle id `com.atakan.kombin`, Apple takımı `28FM5GV985`. Uygulama sunucuya gitmez; Jenkins ya da fastlane kurulumu yok, TestFlight'a Xcode'dan yüklenir.
+
+API adresi ve Google kimliği derlemede uygulamaya gömülür. Dosyalar git'e girmez:
+
+| Dosya | API |
+| --- | --- |
+| `apps/mobile/.env.prod` | `https://kombin-api.egelifesciences.com` |
+| `apps/mobile/.env.dev` | `http://localhost:8000` |
+
+```bash
+cd ~/Documents/Project/Atakan/KombinApp/apps/mobile
+node scripts/switch-to-prod.js     # .env.prod → .env; geliştirmeye dönüş: switch-to-dev.js
+```
+
+`.env` değiştikten sonra Metro önbelleği eski değeri tutabilir: `npx react-native start --reset-cache`.
+
+App Store'dan önce: gizlilik ve koşullar sayfaları (`apps/mobile/src/config/app.ts`'teki `kombin.app` adresleri yayında değil).
