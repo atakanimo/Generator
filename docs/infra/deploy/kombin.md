@@ -31,7 +31,45 @@ cd ~/Documents/Project/Atakan/KombinApp
 scripts/deploy.sh all      # ya da: api (worker dahil) | admin | sync
 ```
 
-`KombinApp/Jenkinsfile` hazır; Jenkins job'u ve repo deploy key'i henüz yok.
+Jenkins: [`KombinApp/Jenkinsfile`](../../../../KombinApp/Jenkinsfile), elle tetiklenir. Önce API (worker dahil) ve admin yayınlanır; `DEPLOY_MOBILE` işaretliyse ardından iOS sürümü TestFlight'a yüklenir ve yeni sürüm numarası `main`'e commit edilir. İlk sürüm 1'dir.
+
+### Jenkins job'unu ekleme (bir kez, bu Mac'te)
+
+`main` GitHub'a push edilmiş olmalı; Jenkins kodu oradan okur.
+
+1. Anahtarlar. İlki kodu okur, ikincisi sürüm commit'ini yazar:
+
+```bash
+ssh-keygen -t ed25519 -N '' -C jenkins-kombin-read -f ~/.ssh/id_ed25519_kombin
+```
+
+```bash
+ssh-keygen -t ed25519 -N '' -C jenkins-kombin-write -f ~/Documents/Project/Atakan/Generator/secrets/jenkins/kombin-github-write
+```
+
+`.pub` dosyalarını github.com/atakanimo/KombinApp → Settings → Deploy keys'e ekle. Yalnız ikincisinde "Allow write access" işaretlenir.
+
+2. `~/.ssh/config`'e ekle:
+
+```
+Host github-kombin
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/id_ed25519_kombin
+  IdentitiesOnly yes
+```
+
+3. Jenkins → Manage Jenkins → Credentials → Global → Add: tür "SSH Username with private key", ID `kombin-github-write`, Username `git`, anahtar `secrets/jenkins/kombin-github-write` içeriği. `mac-login-pass` zaten kayıtlı.
+
+4. Job tanımı [`infra/jenkins/kombin.xml`](../../../infra/jenkins/kombin.xml):
+
+```bash
+mkdir -p ~/.jenkins/jobs/kombin && cp ~/Documents/Project/Atakan/Generator/infra/jenkins/kombin.xml ~/.jenkins/jobs/kombin/config.xml
+```
+
+Sonra Manage Jenkins → "Reload Configuration from Disk" (çalışan bir job yokken).
+
+5. İlk mobil sürümden önce App Store Connect → Apps → + → New App: iOS, bundle id `com.atakan.kombin`. Bu kayıt yoksa TestFlight yüklemesi düşer.
 
 Docker dosyaları, yerelde Docker ile açma ve veri taşıma adımları: [`KombinApp/docs/docker.md`](../../../../KombinApp/docs/docker.md).
 
@@ -68,9 +106,9 @@ scp root@49.13.143.139:/opt/kombin/.env ~/Documents/Project/Atakan/Generator/sec
 
 ## Mobil
 
-Bundle id `com.atakan.kombin`, Apple takımı `28FM5GV985`. Uygulama sunucuya gitmez; Jenkins ya da fastlane kurulumu yok, TestFlight'a Xcode'dan yüklenir.
+Bundle id `com.atakan.kombin`, Apple takımı `28FM5GV985`. Uygulama sunucuya gitmez; TestFlight sürümü Jenkins'ten `DEPLOY_MOBILE` ile çıkar (`apps/mobile/ios/fastlane`, `beta`).
 
-API adresi ve Google kimliği derlemede uygulamaya gömülür. Dosyalar git'e girmez:
+API adresi ve Google kimliği derlemede uygulamaya gömülür. Bu iki dosya git'tedir (gizli değer içermez, Jenkins `.env.prod`'u okur); kullanılan `.env` git'e girmez:
 
 | Dosya | API |
 | --- | --- |

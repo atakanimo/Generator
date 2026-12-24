@@ -34,6 +34,7 @@ Her repo için ayrı, salt-okunur deploy key; `~/.ssh/config`'te alias. Jenkins 
 | AlphaTerminal | `github-alphaterminal` | `~/.ssh/id_ed25519_alphaterminal` |
 | Varlik360-Backend-Admin-App | `github-varlik360` | `~/.ssh/id_ed25519_varlik360` |
 | CeyizDefterim | `github-ceyizdefterim` | `~/.ssh/id_ed25519_ceyizdefterim` (2026-12-18) |
+| KombinApp | `github-kombin` | `~/.ssh/id_ed25519_kombin` (oluşturma: [deploy/kombin.md](deploy/kombin.md)) |
 | SharedFrame | `github.com` (varsayılan) | `~/.ssh/id_ed25519` |
 
 GitHub'da her repoda ayrıca sunucunun kendi deploy key'i var (AlphaTerminal / Varlik360: "Hetzner VPS", CeyizDefterim: "vps-49.13.143.139").
@@ -45,8 +46,9 @@ GitHub'da her repoda ayrıca sunucunun kendi deploy key'i var (AlphaTerminal / V
 | ID | Tür | Kim kullanır | Değer nereden |
 | --- | --- | --- | --- |
 | `varlik360-github-write` (eski adı `stockexchange-ssh-key`) | SSH Username with private key, Username `git` | Varlik360 mobil sürüm: sürüm commit'ini `main`'e push eder | `Generator/secrets/jenkins/varlik360-github-write` (GitHub'da yazma yetkili deploy key "jenkins-local mobil sürüm (yazma)", 2026-12-18) |
+| `kombin-github-write` | SSH Username with private key, Username `git` | KombinApp mobil sürüm: sürüm commit'ini `main`'e push eder | `Generator/secrets/jenkins/kombin-github-write` (oluşturma: [deploy/kombin.md](deploy/kombin.md)) |
 | `firebase-token` | Secret text | Varlik360 mobil: APK → Firebase App Distribution | `firebase login:ci` çıktısı |
-| `mac-login-pass` | Secret text | Varlik360 mobil iOS: keychain kilidini açar | Mac giriş şifresi |
+| `mac-login-pass` | Secret text | Varlik360, CeyizDefterim, KombinApp mobil iOS: keychain kilidini açar | Mac giriş şifresi |
 | `github-ssh-key` | SSH Username with private key | CeyizDefterim mobil Jenkinsfile (mobil job yok) | Gerekirse yazma yetkili deploy key |
 
 Mobil sürüm çıkarılmadıkça (Varlik360'ta `DEPLOY_MOBILE` işaretsiz) hiçbiri gerekmez; sunucu deploy'ları SSH anahtarıyla çalışır.
