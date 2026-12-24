@@ -8,7 +8,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const source = join(root, 'src/generator-assets/rules');
 const MARKER = '<!-- rules-sync: bu satırın altı projeye aittir -->';
 const workspace = dirname(root);
-const DEFAULT_HOSTS = [['SharedFrame'], ['AlphaTerminal'], ['Varlik360', 'Varlik360-Backend-Admin-App'], ['CeyizDefterim'], ['KombinApp']]
+const DEFAULT_HOSTS = [['SharedFrame'], ['AlphaTerminal'], ['Varlik360', 'Varlik360-Backend-Admin', 'Varlik360-Backend-Admin-App'], ['CeyizDefterim'], ['KombinApp']]
   .map((names) => names.map((name) => join(workspace, name)).find((dir) => existsSync(dir)) ?? join(workspace, names[0]));
 // Generator'ın kendi .agents/rules klasöründe ortak olan yalnız bu kopyalardır.
 const SELF_FILES = ['AtaProjectCommon.md', 'frontend.admin.md'];
@@ -75,6 +75,10 @@ let pending = 0;
 for (const host of hosts.length ? hosts : [...DEFAULT_HOSTS, root]) {
   const dir = join(host, '.agents/rules');
   console.log(`\n${host}`);
+  if (!existsSync(host)) {
+    console.log('  klasör yok   (atlandı)');
+    continue;
+  }
   const wanted = filesFor(host);
   if (apply) mkdirSync(dir, { recursive: true });
   for (const file of wanted) {

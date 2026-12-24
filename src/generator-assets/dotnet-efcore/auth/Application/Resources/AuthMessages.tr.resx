@@ -8,6 +8,8 @@
   <data name="Auth.InvalidCredentials" xml:space="preserve"><value>E-posta veya şifre hatalı</value></data>
   <data name="Auth.Suspended" xml:space="preserve"><value>Hesap askıya alınmış</value></data>
   <data name="Auth.EmailNotVerified" xml:space="preserve"><value>E-posta adresi doğrulanmamış</value></data>
+  <data name="Auth.AccountExistsHeader" xml:space="preserve"><value>Hesabınız zaten var</value></data>
+  <data name="Auth.AccountExists" xml:space="preserve"><value>Bu e-posta adresiyle zaten bir hesabınız var. Giriş yapın ya da hesabı açtığınız Google veya Apple düğmesini kullanın.</value></data>
   <data name="Auth.LoggedIn" xml:space="preserve"><value>Giriş yapıldı</value></data>
   <data name="Auth.LoggedOut" xml:space="preserve"><value>Çıkış yapıldı</value></data>
   <data name="Auth.WrongPassword" xml:space="preserve"><value>Mevcut şifre hatalı</value></data>
@@ -24,7 +26,6 @@
   <data name="Auth.EmailInUse" xml:space="preserve"><value>Bu e-posta başka bir hesapta kayıtlı; o hesapla giriş yapın</value></data>
   <data name="Auth.AccountDeleted" xml:space="preserve"><value>Hesap silindi</value></data>
   <data name="Auth.AdminNotAllowed" xml:space="preserve"><value>Bu işlem admin hesapları için kapalı</value></data>
-  <data name="Auth.AdminPasswordOnly" xml:space="preserve"><value>Admin hesapları yalnız e-posta ve şifreyle giriş yapar</value></data>
   <data name="Auth.PasswordAlreadySet" xml:space="preserve"><value>Hesabın şifresi zaten var; şifre değiştirmeyi kullanın</value></data>
   <data name="Auth.PasswordCreated" xml:space="preserve"><value>Şifre oluşturuldu</value></data>
   <data name="Auth.VerifySubject" xml:space="preserve"><value>__App__ doğrulama kodu</value></data>

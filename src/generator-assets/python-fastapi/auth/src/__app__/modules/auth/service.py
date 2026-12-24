@@ -140,8 +140,8 @@ async def _revoke_all(db: Database, user_id: ObjectId) -> None:
 
 
 def _is_admin(user: dict[str, Any]) -> bool:
-    """Admin yalnız e-posta + şifreyle girer (docs/backend/auth.md "Admin ve kullanıcı"): kayıt, sıfırlama, sosyal giriş,
-    şifre oluşturma ve hesap silme `user` hesapları içindir."""
+    """Admin e-posta + şifreyle ya da Google / Apple ile girer (docs/backend/auth.md "Admin ve kullanıcı"): kayıt,
+    sıfırlama, şifre oluşturma ve hesap silme `user` hesapları içindir."""
     return user.get("role") == "admin"
 
 
@@ -261,17 +261,15 @@ async def register(db: Database, email: str, password: str, name: str) -> None:
     _check_policy(password)
     existing = await db[USERS].find_one({"email": email})
     if existing:
-        # Yeni hesapla aynı cevap (e-posta ele verilmez). Doğrulanmamış hesap kodu doğrulayanındır: son kaydın şifresi geçer.
-        if (
-            not existing.get("emailVerified")
-            and existing.get("provider") == "password"
-            and not _is_admin(existing)
-        ):
-            await db[USERS].update_one(
-                {"_id": existing["_id"]},
-                {"$set": {"passwordHash": await hash_password(password), "name": name, "updatedAt": _now()}},
-            )
-            await _send_otp(db, existing, "verify")
+        # Doğrulanmamış hesap kodu doğrulayanındır: son kaydın şifresi geçer. Diğer hesapta 409: istemci girişe yönlendirir.
+        if existing.get("emailVerified") or existing.get("provider") != "password" or _is_admin(existing):
+            status = int(CommonErrorCodes.CONFLICT)
+            raise AppError(status, auth_text("accountExists"), status=status, header=auth_text("accountExistsHeader"))
+        await db[USERS].update_one(
+            {"_id": existing["_id"]},
+            {"$set": {"passwordHash": await hash_password(password), "name": name, "updatedAt": _now()}},
+        )
+        await _send_otp(db, existing, "verify")
         return
     now = _now()
     user: dict[str, Any] = {
@@ -354,8 +352,6 @@ async def _social_login(
     link: dict[str, Any] = {}
     if not user and identity.email:
         user = await db[USERS].find_one({"email": identity.email})
-        if user and _is_admin(user):
-            raise _err(CommonErrorCodes.FORBIDDEN, "adminPasswordOnly")
         # Sağlayıcının doğrulamadığı adres var olan hesabı alamaz.
         if user and not identity.email_verified:
             raise _bad_request("emailInUse")
@@ -383,8 +379,6 @@ async def _social_login(
         await hooks.on_register(db, user, {"provider": provider})
         user["_id"] = (await db[USERS].insert_one(user)).inserted_id
         is_new = True
-    if _is_admin(user):
-        raise _err(CommonErrorCodes.FORBIDDEN, "adminPasswordOnly")
     _block_suspended(user)
     update: dict[str, Any] = {"lastLoginAt": _now(), **link}
     if identity.email_verified:

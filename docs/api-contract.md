@@ -194,7 +194,7 @@ Ayrıntı ve kurallar: [backend/auth.md](backend/auth.md). Uçlar `<önek>/auth`
 | `GET /me` | ✓ | — | `AuthUser` |
 | `POST /change-password` | ✓ | `{ currentPassword, newPassword }` | `null` |
 | `POST /admin/set-password` | ✓ admin | `{ userId, newPassword }` | `null` |
-| modül uçları | | register, verify-email, send-otp, forgot-password, reset-password, google, apple, set-password (google / apple ile), `DELETE /account`; hepsi yalnız `user` hesapları için (admin yalnız e-posta + şifre) | [backend/auth.md](backend/auth.md#sözleşme) |
+| modül uçları | | register, verify-email, send-otp, forgot-password, reset-password, google, apple, set-password (google / apple ile), `DELETE /account`; google / apple dışında hepsi yalnız `user` hesapları için (admin e-posta + şifre ya da Google / Apple ile girer) | [backend/auth.md](backend/auth.md#sözleşme) |
 
 ```ts
 type AuthUser = { id: string; email: string; name: string; role: 'admin' | 'user'; provider: 'password' | 'google' | 'apple'; emailVerified: boolean; hasPassword: boolean };

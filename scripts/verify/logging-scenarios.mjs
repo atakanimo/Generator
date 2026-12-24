@@ -104,7 +104,7 @@ const CUSTOM_ENDPOINTS = {
 export function addCustomEndpoint(stack, moduleRoot) {
   const { file, add } = CUSTOM_ENDPOINTS[stack];
   const path = join(moduleRoot, file);
-  const before = readFileSync(path, 'utf8');
+  const before = readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
   const after = add(before);
   if (after === before) throw new Error(`custom endpoint not added: ${path}`);
   writeFileSync(path, after);

@@ -7,7 +7,7 @@
 ## Kapsam
 
 - **Çekirdek (her zaman):** login, refresh, logout, me, change-password, `Users` modeli, ilk admin.
-- **İsteğe bağlı modüller** (bootstrap diyaloğunda seçilir, hepsi varsayılan açık, `workspace.auth.modules`'a yazılır). Hepsi yalnız `user` hesapları içindir; admin yalnız e-posta + şifreyle girer (aşağıda "Admin ve kullanıcı"):
+- **İsteğe bağlı modüller** (bootstrap diyaloğunda seçilir, hepsi varsayılan açık, `workspace.auth.modules`'a yazılır). Google / Apple girişi dışında hepsi yalnız `user` hesapları içindir (aşağıda "Admin ve kullanıcı"):
 
 | Modül | Uçlar | Env |
 | --- | --- | --- |
@@ -58,8 +58,8 @@ Host'a özel alanlar (ör. `subscription`, `plan`) `onSession` hook'undan `data`
 | `status: suspended` | 403 |
 | Admin uçlarında `role !== 'admin'` | 403 |
 | E-postası doğrulanmamış kullanıcı login'i (`EMAIL_NOT_VERIFIED`) | 463 |
+| Hesabı olan e-postayla kayıt (`CONFLICT`) | 409 |
 | Admin'in kendi hesabını silmesi (`DELETE /account`, `adminNotAllowed`) | 403 |
-| Admin hesabına Google / Apple ile giriş (`adminPasswordOnly`) | 403 |
 | Admin'in `set-password`'u (`adminNotAllowed`) | 403 |
 | `set-password`: hesabın şifresi zaten var (`passwordAlreadySet`) | 400 |
 | Rate limit | 429 |
@@ -89,20 +89,20 @@ Bir kullanıcıyı admin yapmak: admin panelinde Kullanıcılar → `role`; şif
 
 ### Admin ve kullanıcı
 
-Admin hesapları yalnız e-posta + şifreyle girer; isteğe bağlı modüllerin hepsi `user` hesapları içindir. Diyalogda "Admin paneli de kur" altında aynı kural yazar (`AUTH_ADMIN_RULE`).
+Admin hesapları e-posta + şifreyle ya da Google / Apple ile girer; isteğe bağlı diğer modüller `user` hesapları içindir. Diyalogda "Admin paneli de kur" altında aynı kural yazar (`AUTH_ADMIN_RULE`).
 
 | Uç | Admin için |
 | --- | --- |
 | `login` | Çalışır; `emailVerified` kontrolü (463) yalnız `user`'a uygulanır (admin'e doğrulama kodu gitmez) |
 | `change-password`, `admin/set-password` | Çalışır (admin şifresini böyle değiştirir ya da başka admin atar) |
-| `register` | Admin e-postasında hiçbir şey değişmez; aynı `otpSent` cevabı |
+| `register` | Admin e-postasında hiçbir şey değişmez; hesabı olan herkes gibi 409 |
 | `send-otp`, `forgot-password` | Admin'e kod gönderilmez; aynı `otpSent` cevabı |
 | `verify-email`, `reset-password` | `invalidCode` (400) |
-| `google`, `apple` | Bulunan hesap admin'se 403 `adminPasswordOnly` |
+| `google`, `apple` | Çalışır (kullanıcıyla aynı kurallar); sosyal girişle açılan yeni hesap her zaman `user`'dır |
 | `set-password` | 403 `adminNotAllowed` |
 | `DELETE /account` | 403 `adminNotAllowed` (admin'i başka bir admin panelden siler) |
 
-Google / Apple ile açılmış bir hesap sonradan admin yapılırsa sosyal girişle giremez; şifresini başka bir admin `admin/set-password` ile atar.
+Google / Apple ile açılmış bir hesap sonradan admin yapılırsa sosyal girişle girmeye devam eder; şifresi yoksa başka bir admin `admin/set-password` ile atar (admin paneli e-posta + şifreyle girilir).
 
 ## Token ve şifre
 
@@ -117,7 +117,7 @@ Google / Apple ile açılmış bir hesap sonradan admin yapılırsa sosyal giri�
   - Aynı sağlayıcıyla açılmış ama `providerUserId`'si boş hesap (eski sistemden taşınmış) e-postayla bulunduğu ilk girişte bu kimliğe bağlanır.
   - Sağlayıcı e-postayı doğrulamadıysa ve e-posta başka hesapta kayıtlıysa 400 (`emailInUse`).
   - Doğrulanmamış bir şifre hesabına bağlanınca o hesabın şifresi silinir (e-postayı doğrulanmadan kaydeden başkası olabilir).
-- Kayıt: e-posta doğrulanmamış bir hesapta kayıtlıysa şifre ve ad son kayıttakiyle değişir, yeni kod gider (hesap kodu doğrulayanındır).
+- Kayıt: e-posta doğrulanmamış bir hesapta kayıtlıysa şifre ve ad son kayıttakiyle değişir, yeni kod gider (hesap kodu doğrulayanındır). Hesap başka bir durumdaysa (doğrulanmış, Google / Apple ile açılmış, admin) hiçbir şey değişmez ve 409 döner (`accountExists`); istemci mesajı gösterip girişe yönlendirir. Adresin kayıtlı olduğu böylece belli olur, bilinçli tercih (karar 2026-12-24).
 
 ### Apple token iptali
 
@@ -197,7 +197,7 @@ Senaryolar tek dosyada: `scripts/verify/auth-scenarios.mjs` (`runAuthScenarios`)
 
 ## Açık konular
 
-- Google / Apple'ın admin dalı ve şifresiz hesapta `set-password` canlı senaryoda yok (gerçek sağlayıcı token'ı gerekir); kod incelemesiyle.
+- Admin'in Google / Apple girişi ve şifresiz hesapta `set-password` canlı senaryoda yok (gerçek sağlayıcı token'ı gerekir); kod incelemesiyle.
 - Apple kod takası ve token iptali ("Apple token iptali") canlı denenmedi (gerçek Apple anahtarı ve kodu gerekir); 3 stack'te derleniyor / lint temiz.
 - Model editöründe kilitli alanların görsel kilidi (`isAuthLockedField` renderer'a bağlanmadı; kilit BE yazma yolunda zaten var).
 - SQL Server sağlayıcısı derleniyor, canlı senaryolar çalıştırılmadı.

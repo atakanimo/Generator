@@ -206,13 +206,15 @@ public sealed partial class AuthService(
         var existing = await db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
         if (existing is not null)
         {
-            // Yeni hesapla aynı cevap (e-posta açığa çıkmaz). Doğrulanmamış hesap kodu doğrulayanındır: son kaydın şifresi geçer.
-            if (!existing.EmailVerified && existing.Provider == UserProvider.Password && !IsAdmin(existing))
+            // Doğrulanmamış hesap kodu doğrulayanındır: son kaydın şifresi geçer. Diğer hesapta 409: istemci girişe yönlendirir.
+            if (existing.EmailVerified || existing.Provider != UserProvider.Password || IsAdmin(existing))
             {
-                existing.PasswordHash = hasher.Hash(body.Password!);
-                existing.Name = name;
-                await SendOtpAsync(existing, OtpVerify, ct);
+                return Result.Fail(AuthErrors.AccountExists());
             }
+
+            existing.PasswordHash = hasher.Hash(body.Password!);
+            existing.Name = name;
+            await SendOtpAsync(existing, OtpVerify, ct);
 
             return Result.Ok(AuthMessages.OtpSent);
         }
@@ -364,8 +366,8 @@ public sealed partial class AuthService(
         !string.IsNullOrEmpty(user.PasswordHash));
 
     /// <summary>
-    /// Admin yalnız e-posta + şifreyle girer (docs/backend/auth.md "Admin ve kullanıcı"): kayıt, sıfırlama, sosyal giriş,
-    /// şifre oluşturma ve hesap silme user hesapları içindir.
+    /// Admin e-posta + şifreyle ya da Google / Apple ile girer (docs/backend/auth.md "Admin ve kullanıcı"): kayıt,
+    /// sıfırlama, şifre oluşturma ve hesap silme user hesapları içindir.
     /// </summary>
     private static bool IsAdmin(User user) => user.Role == UserRole.Admin;
 
@@ -520,11 +522,6 @@ public sealed partial class AuthService(
         if (user is null && email is not null)
         {
             user = await db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
-            if (user is not null && IsAdmin(user))
-            {
-                return AuthErrors.AdminPasswordOnly();
-            }
-
             // Sağlayıcının doğrulamadığı adres var olan hesabı alamaz.
             if (user is not null && !identity.EmailVerified)
             {
@@ -564,11 +561,6 @@ public sealed partial class AuthService(
             await hooks.OnRegisterAsync(user, ct);
             db.Users.Add(user);
             isNewUser = true;
-        }
-
-        if (IsAdmin(user))
-        {
-            return AuthErrors.AdminPasswordOnly();
         }
 
         if (Blocked(user) is { } blocked)

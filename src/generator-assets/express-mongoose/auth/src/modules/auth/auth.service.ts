@@ -107,8 +107,8 @@ async function revokeAllSessions(userId: Types.ObjectId | string): Promise<void>
 }
 
 /**
- * Admin accounts sign in with e-mail + password only (docs/backend/auth.md "Admin ve kullanıcı"): register, reset,
- * social login, set-password and account deletion are for `user` accounts.
+ * Admin accounts sign in with e-mail + password or Google / Apple (docs/backend/auth.md "Admin ve kullanıcı"):
+ * register, reset, set-password and account deletion are for `user` accounts.
  */
 const isAdmin = (user: IUsers): boolean => user.role === 'admin';
 
@@ -230,14 +230,15 @@ export async function register(input: { email: string; password: string; name: s
   if (policy) return badRequest(t(policy));
   const existing = await Users.findOne({ email: input.email }).exec();
   if (existing) {
-    // Same answer as a new account (the e-mail is not revealed). An unverified account belongs to whoever proves the
-    // address with the code, so the latest sign-up's password replaces the old one.
-    if (!existing.emailVerified && existing.provider === 'password' && !isAdmin(existing)) {
-      existing.passwordHash = await hashPassword(input.password);
-      existing.name = input.name;
-      await existing.save();
-      await sendOtp(existing, 'verify');
+    // An unverified account belongs to whoever proves the address with the code, so the latest sign-up's password
+    // replaces the old one. Any other account → 409: the client sends the person to login.
+    if (existing.emailVerified || existing.provider !== 'password' || isAdmin(existing)) {
+      return ErrorResponse<null>({ header: t('auth.accountExistsHeader'), message: t('auth.accountExists'), code: 'CONFLICT' });
     }
+    existing.passwordHash = await hashPassword(input.password);
+    existing.name = input.name;
+    await existing.save();
+    await sendOtp(existing, 'verify');
     return SuccessResponse(null, t('auth.otpSent'));
   }
   const user = new Users({
@@ -310,7 +311,6 @@ async function socialLogin(
   let isNewUser = false;
   if (!user && identity.email) {
     user = await Users.findOne({ email: identity.email }).exec();
-    if (user && isAdmin(user)) return forbidden(t('auth.adminPasswordOnly'));
     // An address the provider has not verified cannot claim an existing account.
     if (user && !identity.emailVerified) return badRequest(t('auth.emailInUse'));
     // The provider proved the address: a password set by whoever registered it unverified stops working.
@@ -332,7 +332,6 @@ async function socialLogin(
     if (authHooks.onRegister) await authHooks.onRegister(user, { provider });
     isNewUser = true;
   }
-  if (isAdmin(user)) return forbidden(t('auth.adminPasswordOnly'));
   const blocked = sessionBlock<AuthSession>(user);
   if (blocked) return blocked;
   if (identity.emailVerified) user.emailVerified = true;

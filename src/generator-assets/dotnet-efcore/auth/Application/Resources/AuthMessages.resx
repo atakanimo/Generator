@@ -8,6 +8,8 @@
   <data name="Auth.InvalidCredentials" xml:space="preserve"><value>Wrong e-mail or password</value></data>
   <data name="Auth.Suspended" xml:space="preserve"><value>Account is suspended</value></data>
   <data name="Auth.EmailNotVerified" xml:space="preserve"><value>E-mail address is not verified</value></data>
+  <data name="Auth.AccountExistsHeader" xml:space="preserve"><value>You already have an account</value></data>
+  <data name="Auth.AccountExists" xml:space="preserve"><value>You already have an account with this e-mail address. Sign in, or use the Google or Apple button you opened it with.</value></data>
   <data name="Auth.LoggedIn" xml:space="preserve"><value>Signed in</value></data>
   <data name="Auth.LoggedOut" xml:space="preserve"><value>Signed out</value></data>
   <data name="Auth.WrongPassword" xml:space="preserve"><value>Current password is wrong</value></data>
@@ -24,7 +26,6 @@
   <data name="Auth.EmailInUse" xml:space="preserve"><value>This e-mail belongs to another account; sign in with that account</value></data>
   <data name="Auth.AccountDeleted" xml:space="preserve"><value>Account deleted</value></data>
   <data name="Auth.AdminNotAllowed" xml:space="preserve"><value>This action is not available for admin accounts</value></data>
-  <data name="Auth.AdminPasswordOnly" xml:space="preserve"><value>Admin accounts sign in with e-mail and password only</value></data>
   <data name="Auth.PasswordAlreadySet" xml:space="preserve"><value>This account already has a password; use change password</value></data>
   <data name="Auth.PasswordCreated" xml:space="preserve"><value>Password created</value></data>
   <data name="Auth.VerifySubject" xml:space="preserve"><value>__App__ verification code</value></data>

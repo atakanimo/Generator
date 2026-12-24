@@ -31,6 +31,8 @@ const en = {
     invalidCredentials: 'Wrong e-mail or password',
     suspended: 'Account is suspended',
     emailNotVerified: 'E-mail address is not verified',
+    accountExistsHeader: 'You already have an account',
+    accountExists: 'You already have an account with this e-mail address. Sign in, or use the Google or Apple button you opened it with.',
     loggedIn: 'Signed in',
     loggedOut: 'Signed out',
     wrongPassword: 'Current password is wrong',
@@ -45,7 +47,6 @@ const en = {
     emailInUse: 'This e-mail belongs to another account; sign in with that account',
     accountDeleted: 'Account deleted',
     adminNotAllowed: 'This action is not available for admin accounts',
-    adminPasswordOnly: 'Admin accounts sign in with e-mail and password only',
     passwordAlreadySet: 'This account already has a password; use change password',
     passwordCreated: 'Password created',
     mail: {

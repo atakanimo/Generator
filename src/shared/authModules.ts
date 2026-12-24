@@ -26,7 +26,7 @@ export interface AuthEndpoint {
 
 /**
  * Endpoints of the core (`module` absent) and of the optional modules (an array: present when any of them is on).
- * Every optional endpoint is for `user` accounts only (see `AUTH_ADMIN_RULE`).
+ * Every optional endpoint but Google / Apple login is for `user` accounts only (see `AUTH_ADMIN_RULE`).
  */
 export const AUTH_ENDPOINTS: ReadonlyArray<AuthEndpoint & { module?: AuthModule | readonly AuthModule[] }> = [
   { method: 'POST', path: '/login', auth: false, fn: 'login' },
@@ -89,11 +89,11 @@ export const AUTH_MODULE_INFO: Record<AuthModule, AuthModuleInfo> = {
 };
 
 /**
- * Admin accounts sign in with e-mail + password only (docs/backend/auth.md "Admin ve kullanıcı"): every optional module
- * is for `user` accounts. The BE stacks enforce it; the bootstrap dialog shows this text under "Admin paneli de kur".
+ * Admin accounts sign in with e-mail + password or Google / Apple (docs/backend/auth.md "Admin ve kullanıcı"): every
+ * other optional module is for `user` accounts. The BE stacks enforce it; the bootstrap dialog shows this text under "Admin paneli de kur".
  */
 export const AUTH_ADMIN_RULE =
-  'Admin hesapları yalnız e-posta + şifreyle girer. Kayıt, şifremi unuttum, Google / Apple girişi, şifre oluşturma ve hesap silme yalnız kullanıcılar içindir; admin şifresini profilden (change-password) değiştirir ya da başka bir admin atar (admin/set-password).';
+  'Admin hesapları e-posta + şifreyle ya da Google / Apple ile girer. Kayıt, şifremi unuttum, şifre oluşturma ve hesap silme yalnız kullanıcılar içindir; admin şifresini profilden (change-password) değiştirir ya da başka bir admin atar (admin/set-password).';
 
 /** Modules that send mail (mailer env keys go into `.env.example` when one of them is on). */
 export function authUsesMail(modules: readonly AuthModule[]): boolean {

@@ -137,7 +137,7 @@ export async function runAuthScenarios({ base, prefix, admin, usersAdmin, module
   const suspendedLogin = await call(base, 'POST', `${auth}/login`, { body: { email: userEmail, password: 'Next1234pass' } });
   ok('suspended user login → 403', suspendedLogin.status === 403, suspendedLogin);
 
-  // --- Admin accounts: e-mail + password only (docs/backend/auth.md "Admin ve kullanıcı") -----------------------
+  // --- Admin accounts: no register / reset / set-password / delete (docs/backend/auth.md "Admin ve kullanıcı") -----------------------
   // A second admin from the admin CRUD, e-mail not verified: still logs in (admins get no OTP to verify with).
   // Keep /login calls few here: the limiter allows 10 per minute and the rate-limit check comes last.
   const admin2Email = `admin2-${Date.now()}@example.test`;
@@ -157,7 +157,7 @@ export async function runAuthScenarios({ base, prefix, admin, usersAdmin, module
     if (modules.includes('register')) {
       const regAdmin = await call(base, 'POST', `${auth}/register`, { body: { email: admin2Email, password: 'Taken1234pass', name: 'Intruder' } });
       await sleep(200);
-      ok('register with an admin e-mail → same 200, no code sent', regAdmin.status === 200 && (await readOtp(admin2Email, 'verify')) === '000000', regAdmin);
+      ok('register with an admin e-mail → 409, no code sent', regAdmin.status === 409 && (await readOtp(admin2Email, 'verify')) === '000000', regAdmin);
     }
   }
   if (modules.includes('account-delete')) {
@@ -193,8 +193,10 @@ export async function runAuthScenarios({ base, prefix, admin, usersAdmin, module
     const fresh = await readOtp(email, 'verify');
     const verified = await call(base, 'POST', `${auth}/verify-email`, { body: { email, code: fresh } });
     ok('verify-email with a new code → session (role user)', verified.status === 200 && isSession(verified.json.data) && verified.json.data.user.role === 'user', verified);
-    const dup = await call(base, 'POST', `${auth}/register`, { body: { email, password: 'Reg1234pass', name: 'Again' } });
-    ok('register again → same answer (e-mail not revealed)', dup.status === 200, dup);
+    const dup = await call(base, 'POST', `${auth}/register`, { body: { email, password: 'Again1234pass', name: 'Again' } });
+    ok('register with an existing account → 409 (client sends the person to login)', dup.status === 409 && dup.json.errorData?.code === 409 && !!dup.json.errorData?.header && !!dup.json.errorData?.message, dup);
+    const kept = await call(base, 'GET', `${auth}/me`, { token: verified.json.data?.accessToken });
+    ok('register with an existing account keeps its name', kept.status === 200 && !!kept.json.data.name && kept.json.data.name !== 'Again', kept);
     if (modules.includes('google') || modules.includes('apple')) {
       const already = await call(base, 'POST', `${auth}/set-password`, { token: verified.json.data?.accessToken, body: { newPassword: 'Other1234pass' } });
       ok('set-password when a password exists → 400', already.status === 400, already);

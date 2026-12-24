@@ -40,7 +40,9 @@ src/
 ```
 
 - `services/` kökünde yalnız `<feature>.service(.generated).ts` durur; HTTP altyapısı `services/api/`'dedir.
-- Ekran `src/screens/` altındadır. Yeni ekran `MainScreens` veya `AuthScreens` enum'una ve ilgili stack'e eklenir. Alt sekme `BottomBarScreens`. Geçiş `NavigateToRoute` / `NavigateBack`. Oturum `isLoggedIn` ile Auth ve Main gruplarını ayırır.
+- Ekran `src/screens/` altındadır. Yeni ekran `MainScreens` veya `AuthScreens` enum'una ve ilgili stack'e eklenir. Alt sekme `BottomBarScreens`. Geçiş `NavigateToRoute` / `NavigateBack`. Auth ve Main gruplarını ortak auth slice'ındaki `isAuthenticated` ayırır; projede ikinci bir oturum alanı tutulmaz.
+- Navigasyon React Navigation 7 static API'dir. Yeni ekran üç yere birlikte eklenir: enum, `types/navigation.ts` içindeki ParamList ve stack'in `screens` listesi. Yeni sekme BottomBar'da hem iOS hem Android navigator'ına eklenir.
+- Yığındaki bir ekrana dönmek için `NavigateBackTo` kullanılır; `NavigateToRoute` aynı ekrandan bir tane daha açar. Modal ekran `modalScreenOptions` ile tanımlanır. Giriş ve çıkışta elle reset yapılmaz.
 
 ## Veri katmanı (Generator)
 

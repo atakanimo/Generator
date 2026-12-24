@@ -31,6 +31,8 @@ const tr = {
     invalidCredentials: 'E-posta veya şifre hatalı',
     suspended: 'Hesap askıya alınmış',
     emailNotVerified: 'E-posta adresi doğrulanmamış',
+    accountExistsHeader: 'Hesabınız zaten var',
+    accountExists: 'Bu e-posta adresiyle zaten bir hesabınız var. Giriş yapın ya da hesabı açtığınız Google veya Apple düğmesini kullanın.',
     loggedIn: 'Giriş yapıldı',
     loggedOut: 'Çıkış yapıldı',
     wrongPassword: 'Mevcut şifre hatalı',
@@ -45,7 +47,6 @@ const tr = {
     emailInUse: 'Bu e-posta başka bir hesapta kayıtlı; o hesapla giriş yapın',
     accountDeleted: 'Hesap silindi',
     adminNotAllowed: 'Bu işlem admin hesapları için kapalı',
-    adminPasswordOnly: 'Admin hesapları yalnız e-posta ve şifreyle giriş yapar',
     passwordAlreadySet: 'Hesabın şifresi zaten var; şifre değiştirmeyi kullanın',
     passwordCreated: 'Şifre oluşturuldu',
     mail: {
