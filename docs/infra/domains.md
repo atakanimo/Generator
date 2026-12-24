@@ -32,6 +32,7 @@ Varlik360 mobil uygulaması `egelifesciences.com`'a bağlı ve güncellenemiyor;
 | alpha-admin.egelifesciences.com | AlphaTerminal admin | A |
 | ceyiz-api.egelifesciences.com | CeyizDefterim API | B |
 | ceyiz-admin.egelifesciences.com | CeyizDefterim admin | B |
+| kombin-api, kombin-admin .egelifesciences.com | KombinApp API, admin (49.13.143.139) | B |
 | sharedframe.com, www, api, admin | SharedFrame prod | A |
 | staging, staging-api, staging-admin .sharedframe.com | SharedFrame staging | B |
 

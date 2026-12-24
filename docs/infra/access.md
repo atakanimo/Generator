@@ -71,6 +71,8 @@ secrets/
 │   └── prod-138.199.239.103/             ← /var/www/varlik360/.env, serviceAccountKey.json, apps/admin/.env
 ├── ceyizdefterim/
 │   └── test-49.13.143.139/.env           ← /opt/ceyizdefterim/.env (yerelde .env yok)
+├── kombin/
+│   └── test-49.13.143.139/.env           ← /opt/kombin/.env
 ├── apple/                                ← Apple anahtarları (projeler arası ortak)
 └── jenkins/                              ← Jenkins'e girilen anahtarlar
 ```
@@ -97,6 +99,7 @@ Tüm projeler sunucu adreslerini tek kaynaktan — [`Generator/infra/hosts.env`]
 | `SharedFrame/scripts/deploy.sh` | `PROD_SERVER_HOST` (`prod`) / `TEST_SERVER_HOST` (`staging`) |
 | `SharedFrame/scripts/staging-tunnel.sh` | `TEST_SERVER_HOST` |
 | `CeyizDefterim/scripts/deploy.sh` | `TEST_SERVER_HOST` |
+| `KombinApp/scripts/deploy.sh` | `TEST_SERVER_HOST` |
 
 Apple `.p8` dosyaları Apple'dan yalnız bir kez indirilir; asılları iCloud'da (`AtakanDosyalar/Apps/Varlik360/`) yedek olarak durur, `Generator/secrets/apple/` çalışma kopyasıdır.
 

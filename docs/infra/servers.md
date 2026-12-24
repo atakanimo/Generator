@@ -56,7 +56,7 @@ Disk (2026-12-18, `docker builder prune` sonrası): Docker image 10.3 GB, volume
 | --- | --- | --- | --- |
 | SharedFrame (staging) | `/opt/sharedframe-staging` | Docker compose (`-p sharedframe-staging`): `web` (`127.0.0.1:3002`, `noindex`, şifre yok), `admin` (`127.0.0.1:5174`, `noindex`), `api` (`127.0.0.1:5081`, `noindex`), `worker` (`1 GiB`, `Jobs__ExportMemoryMb=512`), `db` (`127.0.0.1:5433`, postgres 16), `mailpit` (`127.0.0.1:8026` UI / `1026` SMTP) | `staging.sharedframe.com`, `staging-api.sharedframe.com`, `staging-admin.sharedframe.com` |
 | CeyizDefterim | `/opt/ceyizdefterim` | Docker compose: `api` (`127.0.0.1:5090`), `admin` (`127.0.0.1:5183`), `db` (postgres 16, dışarı açık değil) | `ceyiz-api.egelifesciences.com`, `ceyiz-admin.egelifesciences.com` (sertifika `ceyiz-egelifesciences`) |
-| neosdanismanlik.net | `/var/www/neos` | Statik Angular build | `neosdanismanlik.net` |
+| KombinApp | `/opt/kombin` | Docker compose: `api` (`127.0.0.1:8100`), `admin` (`127.0.0.1:5184`), `worker`, `mongo` (7.0.14, dışarı açık değil) | `kombin-api.egelifesciences.com`, `kombin-admin.egelifesciences.com` (sertifika `kombin-egelifesciences`) |
 
 Eski `/opt/sharedframe` prod stack durduruldu (`sharedframe-migration-2026-12-18.dump` yedeği `/root/` altında saklanıyor); kalıntı PM2 `varlik360` süreci kaldırıldı.
 
@@ -66,6 +66,7 @@ Bellek (2026-12-18 canlı ölçüm; parantez içi compose limiti):
 
 | Container | RAM |
 | --- | --- |
+| `kombin-api-1` / `worker` / `mongo` / `admin` (2026-12-24) | 153 / 97 / 107 / 6 MiB (512 / 768 / 512 / 64 MiB) |
 | `sharedframe-staging-api-1` | 124 MiB (512 MiB) |
 | `sharedframe-staging-worker-1` | 96 MiB (1 GiB) |
 | `sharedframe-staging-db-1` | 82 MiB (512 MiB) |
