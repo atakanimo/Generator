@@ -13,7 +13,7 @@ Nginx: `/etc/nginx/sites-enabled/kombin.conf`, sertifika `/etc/letsencrypt/live/
 
 ## R2 uyarısı
 
-Worker her gece 03:00 UTC'de, kendi veritabanında kaydı olmayan ve 24 saatten eski R2 fotoğraflarını siler (`cleanup_orphan_r2_uploads`). **İki ortam (Mac ve sunucu) aynı bucket'ı farklı veritabanlarıyla kullanmamalı; birbirlerinin fotoğraflarını silerler.** Bu yüzden sunucuda `R2_*` boş bırakıldı (2026-12-24). Doldurmadan önce ya sunucuya ayrı bucket aç ya da veritabanını sunucuya taşıyıp Mac'i bu bucket'tan ayır.
+Worker her gece 03:00 UTC'de, kendi veritabanında kaydı olmayan ve 24 saatten eski R2 fotoğraflarını siler (`cleanup_orphan_r2_uploads`). **İki ortam (Mac ve sunucu) aynı bucket'ı farklı veritabanlarıyla kullanmamalı; birbirlerinin fotoğraflarını silerler.** Mac'teki veri 2026-12-24'te sunucuya taşındı; `kombinapp` bucket'ının sahibi artık sunucudur. Mac'te worker'ı bu bucket'ın `R2_*` bilgileriyle çalıştırma.
 
 ## Yayın
 
