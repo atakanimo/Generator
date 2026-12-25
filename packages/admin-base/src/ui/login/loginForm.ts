@@ -20,7 +20,7 @@ export function validateLogin(
 }
 
 /** `localStorage` yoksa ya da erişim hata verirse (gizli mod) sessizce vazgeçer. */
-export function readRememberedEmail(key: string): string | null {
+export function readRemembered(key: string): string | null {
   try {
     return globalThis.localStorage?.getItem(key) ?? null;
   } catch {
@@ -29,9 +29,9 @@ export function readRememberedEmail(key: string): string | null {
 }
 
 /** `null` → kaydı siler. */
-export function writeRememberedEmail(key: string, email: string | null): void {
+export function writeRemembered(key: string, value: string | null): void {
   try {
-    if (email) globalThis.localStorage?.setItem(key, email);
+    if (value) globalThis.localStorage?.setItem(key, value);
     else globalThis.localStorage?.removeItem(key);
   } catch {
     // depolama kapalı: hatırlama olmadan devam

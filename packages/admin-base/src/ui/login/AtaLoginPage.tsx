@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, IconButton, Link, Paper, TextField, Tooltip, Typography } from '@mui/material';
-import { Brightness4, Brightness7, Language, Sync } from '@mui/icons-material';
+import { Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, IconButton, InputAdornment, Link, Paper, TextField, Tooltip, Typography } from '@mui/material';
+import { Brightness4, Brightness7, Language, Sync, Visibility, VisibilityOff } from '@mui/icons-material';
 import { adminBaseTexts, fallbackTranslate, type AdminTextKey, type Translate } from '../texts.js';
-import { readRememberedEmail, validateLogin, writeRememberedEmail, type LoginErrors } from './loginForm.js';
+import { readRemembered, validateLogin, writeRemembered, type LoginErrors } from './loginForm.js';
 
 export interface AtaLoginValues {
   email: string;
@@ -27,7 +27,7 @@ export interface AtaLoginPageProps {
   /** "Şifrenizi mi unuttunuz?" bağlantısı; ikisi de yoksa bağlantı gösterilmez. */
   forgotPasswordHref?: string;
   onForgotPassword?: () => void;
-  /** "Beni hatırla" e-postasının `localStorage` anahtarı; `false` → kutu gösterilmez. */
+  /** "Beni hatırla" e-postasının `localStorage` anahtarı (şifre `<anahtar>_password`'de); `false` → kutu gösterilmez. */
   rememberStorageKey?: string | false;
   /** Saklı e-posta yoksa başlangıç değeri. */
   initialEmail?: string;
@@ -70,6 +70,7 @@ export function AtaLoginPage(props: AtaLoginPageProps) {
 
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(false);
   const [errors, setErrors] = useState<LoginErrors>({});
   const [submitted, setSubmitted] = useState(false);
@@ -78,9 +79,10 @@ export function AtaLoginPage(props: AtaLoginPageProps) {
 
   useEffect(() => {
     if (rememberStorageKey === false) return;
-    const saved = readRememberedEmail(rememberStorageKey);
+    const saved = readRemembered(rememberStorageKey);
     if (saved) {
       setEmail(saved);
+      setPassword(readRemembered(`${rememberStorageKey}_password`) ?? '');
       setRemember(true);
     }
   }, [rememberStorageKey]);
@@ -98,10 +100,14 @@ export function AtaLoginPage(props: AtaLoginPageProps) {
     const found = validateLogin({ email, password }, messages);
     setErrors(found);
     if (found.email || found.password) return;
-    if (rememberStorageKey !== false) writeRememberedEmail(rememberStorageKey, remember ? email.trim() : null);
+    if (rememberStorageKey !== false) {
+      writeRemembered(rememberStorageKey, remember ? email.trim() : null);
+      writeRemembered(`${rememberStorageKey}_password`, null);
+    }
     setPending(true);
     try {
       await onSubmit({ email: email.trim(), password, remember });
+      if (rememberStorageKey !== false && remember) writeRemembered(`${rememberStorageKey}_password`, password);
     } finally {
       setPending(false);
     }
@@ -180,7 +186,7 @@ export function AtaLoginPage(props: AtaLoginPageProps) {
             fullWidth
             id='password'
             name='password'
-            type='password'
+            type={showPassword ? 'text' : 'password'}
             autoComplete='current-password'
             label={text('loginPassword')}
             value={password}
@@ -191,6 +197,24 @@ export function AtaLoginPage(props: AtaLoginPageProps) {
             error={Boolean(errors.password)}
             helperText={errors.password}
             disabled={busy}
+            slotProps={{
+              input: {
+                endAdornment: (
+                  <InputAdornment position='end'>
+                    <IconButton
+                      aria-label={text(showPassword ? 'loginHidePassword' : 'loginShowPassword')}
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword(shown => !shown)}
+                      onMouseDown={e => e.preventDefault()}
+                      edge='end'
+                      disabled={busy}
+                    >
+                      {showPassword ? <VisibilityOff /> : <Visibility />}
+                    </IconButton>
+                  </InputAdornment>
+                )
+              }
+            }}
           />
 
           {rememberStorageKey !== false && (

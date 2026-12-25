@@ -42,7 +42,7 @@ Ana sayfa bileşeni `AdminDashboard`: host kart, grafik, tablo ve rota kısayolu
 
 ### Login ekranı
 
-`AtaLoginPage` (0.1.5): Varlik360 admin referansı; ortada kart (en çok 480px), logo + `appName`, başlık / alt başlık, e-posta + şifre (doğrulama: zorunlu, e-posta biçimi), "Beni hatırla", tam genişlik giriş düğmesi (gönderim sürerken kilit + spinner), "Şifrenizi mi unuttunuz?", sağ üstte dil / tema düğmeleri. `AtaAdminProvider` dışında da çalışır; metin için `t` prop'u alır (anahtarlar `ataAdmin.login*`).
+`AtaLoginPage` (0.1.5): Varlik360 admin referansı; ortada kart (en çok 480px), logo + `appName`, başlık / alt başlık, e-posta + şifre (doğrulama: zorunlu, e-posta biçimi; şifre alanında göster / gizle düğmesi), "Beni hatırla" (e-postayı ve şifreyi saklar, ekran açılınca doldurur), tam genişlik giriş düğmesi (gönderim sürerken kilit + spinner), "Şifrenizi mi unuttunuz?", sağ üstte dil / tema düğmeleri. `AtaAdminProvider` dışında da çalışır; metin için `t` prop'u alır (anahtarlar `ataAdmin.login*`).
 
 ```tsx
 <AtaLoginPage
@@ -60,7 +60,7 @@ Ana sayfa bileşeni `AdminDashboard`: host kart, grafik, tablo ve rota kısayolu
 ```
 
 - Proje başına: `appName`, `logo` (varsayılan `Sync`), renk temadan (`primary`), `onSubmit`, `loading` (global loading), `error` (form üstü uyarı, ör. rol reddi), `forgotPasswordHref` / `onForgotPassword` (ikisi yoksa bağlantı yok), `headerActions`.
-- "Beni hatırla": e-posta `localStorage['remembered_email']`'de (Varlik360'ın eski anahtarı; `rememberStorageKey` ile değişir, `false` → kutu yok). Şifre hiç saklanmaz.
+- "Beni hatırla": e-posta `localStorage['remembered_email']`'de (Varlik360'ın eski anahtarı; `rememberStorageKey` ile değişir, `false` → kutu yok). Şifre başarılı girişten sonra `localStorage['remembered_email_password']`'e düz metin yazılır ve ekran açılınca doldurulur (0.1.18); kutu işaretsiz girişte ikisi de silinir.
 - API hatası host interceptor'ünün işidir (sözleşme §7); form yalnız alan doğrulamasını gösterir.
 - Playground: `http://localhost:5191/?login` (dil / tema düğmeleri çalışır).
 
