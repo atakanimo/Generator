@@ -1,0 +1,27 @@
+unclassified:
+  location:
+    url: http://127.0.0.1:8080/
+jobs:
+  - script: |
+      [
+        [name: 'AlphaTerminal Prod', repo: 'AlphaTerminal', branch: 'main'],
+        [name: 'CeyizDefterim', repo: 'CeyizDefterim', branch: 'main'],
+        [name: 'Varlik360API-Admin Prod', repo: 'Varlik360-Backend-Admin-App', branch: 'main'],
+        [name: 'sharedframe', repo: 'SharedFrame', branch: 'main'],
+        [name: 'sharedframe-staging', repo: 'SharedFrame', branch: 'staging'],
+      ].each { item ->
+        pipelineJob(item.name) {
+          definition {
+            cpsScm {
+              scm {
+                git {
+                  remote { url('git@github.com:atakanimo/' + item.repo + '.git') }
+                  branch('*/' + item.branch)
+                }
+              }
+              scriptPath('Jenkinsfile')
+              lightweight(false)
+            }
+          }
+        }
+      }

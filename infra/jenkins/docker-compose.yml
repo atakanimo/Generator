@@ -1,0 +1,41 @@
+name: jenkins-local
+services:
+  docker:
+    image: docker:29-dind
+    privileged: true
+    restart: unless-stopped
+    command: ["dockerd", "--host=unix:///run/dind/docker.sock", "--group=1000"]
+    environment:
+      DOCKER_HOST: unix:///run/dind/docker.sock
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - dind-run:/run/dind
+      - dind-data:/var/lib/docker
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  jenkins:
+    build: .
+    restart: unless-stopped
+    network_mode: service:docker
+    depends_on:
+      docker:
+        condition: service_healthy
+    environment:
+      DOCKER_HOST: unix:///run/dind/docker.sock
+      HOSTS_ENV_FILE: /var/jenkins_home/.ssh/hosts.env
+      CASC_JENKINS_CONFIG: /usr/local/share/casc.yaml
+    tmpfs:
+      - /var/jenkins_home/.ssh:uid=1000,gid=1000,mode=0700
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - dind-run:/run/dind
+      - ${USERPROFILE:-$HOME}/.ssh:/run/host-ssh:ro
+      - ../hosts.env:/run/hosts.env:ro
+volumes:
+  jenkins-home:
+  dind-run:
+  dind-data:

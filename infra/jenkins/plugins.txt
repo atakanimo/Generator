@@ -1,0 +1,8 @@
+workflow-aggregator
+git
+job-dsl
+configuration-as-code
+credentials-binding
+plain-credentials
+ssh-credentials
+pipeline-graph-view
