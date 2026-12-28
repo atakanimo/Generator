@@ -108,7 +108,7 @@ def _user_id(request: Request) -> str | None:
 def _partition_key(request: Request, key: RateLimitKey, key_header: str | None = None) -> str | None:
     ip = f"ip:{client_ip_from_scope(request.scope)}"
     if key == "ip-path":
-        return f"{ip}|{request.url.path}"
+        return f"{ip}|{request.url.path.rstrip('/').lower()}"
     if key == "user":
         user_id = _user_id(request)
         return f"user:{user_id}" if user_id else ip

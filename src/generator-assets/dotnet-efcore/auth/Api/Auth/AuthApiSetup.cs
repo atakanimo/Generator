@@ -19,7 +19,9 @@ public static class AuthApiSetup
     {
         var settings = new AuthSettings(
             configuration.GetValue("Jwt:AccessTtlMinutes", 15),
-            configuration.GetValue("Jwt:RefreshTtlDays", 30));
+            configuration.GetValue("Jwt:RefreshTtlDays", 30),
+            configuration.GetValue("Auth:OtpResendSeconds", 60),
+            configuration.GetValue("Auth:OtpMaxPerWindow", 3));
         services.AddSingleton(settings);
         services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
         // @if google|apple

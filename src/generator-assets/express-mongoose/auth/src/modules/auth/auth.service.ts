@@ -4,7 +4,7 @@ import type { IApiResponse } from '@core/types/api-contract';
 import { hashPassword, passwordPolicyError, verifyPassword } from '@core/auth/password';
 import { accessTokenTtlSeconds, newRefreshToken, refreshTokenTtlMs, sha256, signAccessToken } from '@core/auth/tokens';
 // @if register|password-reset
-import { OTP_MAX_ATTEMPTS, OTP_TTL_MS, hashOtp, newOtpCode, otpMatches } from '@core/auth/otp';
+import { OTP_MAX_ATTEMPTS, OTP_TTL_MS, hashOtp, newOtpCode, otpMatches, otpMaxPerWindow, otpResendMs } from '@core/auth/otp';
 import { mailSender } from '@core/auth/mailer';
 // @endif
 // @if google|apple
@@ -197,8 +197,15 @@ export async function adminSetPassword(userId: string, newPassword: string): Pro
 // @if register|password-reset
 
 async function sendOtp(user: IUsers, purpose: OtpPurpose): Promise<void> {
+  const now = Date.now();
+  const recent = await OtpCodes.find({ userId: user._id, purpose, createdAt: { $gt: new Date(now - OTP_TTL_MS) } })
+    .select('createdAt')
+    .lean()
+    .exec();
+  const max = otpMaxPerWindow();
+  if ((max > 0 && recent.length >= max) || recent.some((row) => new Date(row.createdAt).getTime() > now - otpResendMs())) return;
   const code = newOtpCode();
-  await OtpCodes.deleteMany({ userId: user._id, purpose }).exec();
+  await OtpCodes.updateMany({ userId: user._id, purpose, consumedAt: null }, { $set: { consumedAt: new Date(now) } }).exec();
   await OtpCodes.create({ userId: user._id, purpose, codeHash: hashOtp(code), expiresAt: new Date(Date.now() + OTP_TTL_MS), attempts: 0 });
   const subject = t(purpose === 'verify' ? 'auth.mail.verifySubject' : 'auth.mail.resetSubject');
   await mailSender.send({
@@ -211,7 +218,7 @@ async function sendOtp(user: IUsers, purpose: OtpPurpose): Promise<void> {
 
 /** Wrong code → attempts++; after `OTP_MAX_ATTEMPTS` the code is dead (a new one must be requested). */
 async function consumeOtp(user: IUsers, purpose: OtpPurpose, code: string): Promise<boolean> {
-  const row = await OtpCodes.findOne({ userId: user._id, purpose, consumedAt: null }).exec();
+  const row = await OtpCodes.findOne({ userId: user._id, purpose, consumedAt: null }).sort({ createdAt: -1 }).exec();
   if (!row || row.expiresAt.getTime() <= Date.now() || row.attempts >= OTP_MAX_ATTEMPTS) return false;
   if (!otpMatches(code, row.codeHash)) {
     row.attempts += 1;

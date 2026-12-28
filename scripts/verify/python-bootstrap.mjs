@@ -79,7 +79,7 @@ function listFiles(dir) {
 }
 
 const hostEnv = (extra = {}) => {
-  const env = { ...process.env, ...extra };
+  const env = { AUTH_OTP_RESEND_SECONDS: '0', ...process.env, ...extra };
   delete env.VIRTUAL_ENV; // uv must use the host's own .venv
   return env;
 };

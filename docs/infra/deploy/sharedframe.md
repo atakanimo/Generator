@@ -12,7 +12,7 @@ Sunucular: **Prod** `138.199.239.103` (`/opt/sharedframe`) ve **Staging** `49.13
 | Web (www) | https://www.sharedframe.com (`301` → apex) | — |
 | Admin | https://admin.sharedframe.com (`127.0.0.1:5173`) | https://staging-admin.sharedframe.com (`127.0.0.1:5174`, `noindex`) |
 | API | https://api.sharedframe.com (`127.0.0.1:5080`) | https://staging-api.sharedframe.com (`127.0.0.1:5081`, `noindex`) |
-| Swagger | https://api.sharedframe.com/swagger | https://staging-api.sharedframe.com/swagger |
+| Swagger | kapalı (`Swagger__Enabled=false`) | https://staging-api.sharedframe.com/swagger |
 | Sağlık | https://api.sharedframe.com/api/health | https://staging-api.sharedframe.com/api/health |
 | Hangfire | https://api.sharedframe.com/hangfire | https://staging-api.sharedframe.com/hangfire |
 | Postgres | `127.0.0.1:5432` | `127.0.0.1:5433` (SSH tüneliyle `localhost:15432`) |
@@ -20,7 +20,7 @@ Sunucular: **Prod** `138.199.239.103` (`/opt/sharedframe`) ve **Staging** `49.13
 | R2 bucket | `sharedframe-media` | `sharedframe-test-media` |
 | Worker bellek | 1.5 GB (`Jobs__ExportMemoryMb` 1024) | 1 GB (`Jobs__ExportMemoryMb` 512) |
 
-Swagger her iki ortamda da açık (`Swagger__Enabled=true`). İlk admin `src/SharedFrame.Infrastructure/Auth/InitialAdmin.cs`'ten yalnız hiç admin yokken oluşturulur.
+Swagger yalnız staging'de açık (`docker-compose.staging.yml`); canlıda `/swagger` ve `/openapi/v1.json` 404 döner. İlk admin `src/SharedFrame.Infrastructure/Auth/InitialAdmin.cs`'ten yalnız hiç admin yokken oluşturulur.
 
 Google ile giriş için Google Cloud'da yetkili JavaScript kaynakları: `https://sharedframe.com`, `https://www.sharedframe.com` ve `https://staging.sharedframe.com`.
 

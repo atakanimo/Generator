@@ -215,6 +215,7 @@ async function httpStep() {
       MONGODB_URI: `mongodb://localhost:${MONGO_PORT}/express_bootstrap`,
       LOG_LEVEL: 'info',
       RATE_LIMIT_AUTH: '16/60',
+      AUTH_OTP_RESEND_SECONDS: '0',
       ...jwt
     }
   });
@@ -288,6 +289,7 @@ async function httpStep() {
       MONGODB_URI: `mongodb://localhost:${MONGO_PORT}/express_bootstrap`,
       LOG_LEVEL: 'info',
       RATE_LIMIT_AUTH: '16/60',
+      AUTH_OTP_RESEND_SECONDS: '0',
       ...jwt
     },
     healthUrl: 'http://localhost:5197/api/health',

@@ -223,8 +223,17 @@ async def admin_set_password(db: Database, user_id: str, new: str) -> None:
 
 
 async def _send_otp(db: Database, user: dict[str, Any], purpose: str) -> None:
+    now = _now()
+    window = {"userId": user["_id"], "purpose": purpose, "createdAt": {"$gt": now - otp.OTP_TTL}}
+    recent = [row["createdAt"].replace(tzinfo=UTC) async for row in db[OTP_CODES].find(window)]
+    limit = otp.otp_max_per_window()
+    resend_after = now - otp.otp_resend_interval()
+    if (limit > 0 and len(recent) >= limit) or any(at > resend_after for at in recent):
+        return
     code = otp.new_otp_code()
-    await db[OTP_CODES].delete_many({"userId": user["_id"], "purpose": purpose})
+    await db[OTP_CODES].update_many(
+        {"userId": user["_id"], "purpose": purpose, "consumedAt": None}, {"$set": {"consumedAt": now}}
+    )
     await db[OTP_CODES].insert_one(
         {
             "userId": user["_id"],
@@ -243,7 +252,9 @@ async def _send_otp(db: Database, user: dict[str, Any], purpose: str) -> None:
 
 async def _consume_otp(db: Database, user: dict[str, Any], purpose: str, code: str) -> bool:
     """Yanlış kod → attempts++; `OTP_MAX_ATTEMPTS` sonrası kod ölür (yenisi istenir)."""
-    row = await db[OTP_CODES].find_one({"userId": user["_id"], "purpose": purpose, "consumedAt": None})
+    row = await db[OTP_CODES].find_one(
+        {"userId": user["_id"], "purpose": purpose, "consumedAt": None}, sort=[("createdAt", -1)]
+    )
     if not row or row["expiresAt"].replace(tzinfo=UTC) <= _now() or row["attempts"] >= otp.OTP_MAX_ATTEMPTS:
         return False
     if not otp.otp_matches(code, row["codeHash"]):

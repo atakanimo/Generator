@@ -84,7 +84,7 @@ function partitionKey(req: Request, key: RateLimitKey, keyHeader?: string): stri
   const ip = `ip:${req.ip ?? 'unknown'}`;
   switch (key) {
     case 'ip-path':
-      return `${ip}|${req.path}`;
+      return `${ip}|${req.path.replace(/\/+$/, '').toLowerCase()}`;
     case 'user': {
       const id = userId(req);
       return id ? `user:${id}` : ip;

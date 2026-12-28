@@ -8,9 +8,18 @@ import secrets
 from datetime import timedelta
 
 from __app__.core.auth.tokens import sha256
+from __app__.core.http.client_ip import env_setting
 
 OTP_TTL = timedelta(minutes=10)
 OTP_MAX_ATTEMPTS = 5
+
+
+def otp_resend_interval() -> timedelta:
+    return timedelta(seconds=max(0, int(env_setting("AUTH_OTP_RESEND_SECONDS") or 60)))
+
+
+def otp_max_per_window() -> int:
+    return max(0, int(env_setting("AUTH_OTP_MAX_PER_WINDOW") or 3))
 
 
 def new_otp_code() -> str:

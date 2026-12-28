@@ -256,6 +256,7 @@ async function pythonParity() {
     MONGO_DB_NAME: 'alpha_parity',
     JWT_SECRET: pythonJwtSecret,
     RATE_LIMIT_ENABLED: 'false',
+    Auth__OtpResendSeconds: '0',
     ENVIRONMENT: 'test'
   };
   // The project's venv python directly: `uv run` would start uvicorn as its own child, which a kill would leave running.

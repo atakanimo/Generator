@@ -461,6 +461,17 @@ public sealed partial class AuthService(
     {
         var now = time.GetUtcNow();
         var userId = user.Id;
+        var windowStart = now.AddMinutes(-OtpMinutes);
+        var recent = await db.OtpCodes
+            .Where(o => o.UserId == userId && o.Purpose == purpose && o.CreatedAt > windowStart)
+            .Select(o => o.CreatedAt)
+            .ToListAsync(ct);
+        var resendAfter = now.AddSeconds(-settings.OtpResendSeconds);
+        if ((settings.OtpMaxPerWindow > 0 && recent.Count >= settings.OtpMaxPerWindow) || recent.Any(at => at > resendAfter))
+        {
+            return;
+        }
+
         foreach (var open in await db.OtpCodes.Where(o => o.UserId == userId && o.Purpose == purpose && o.ConsumedAt == null).ToListAsync(ct))
         {
             open.ConsumedAt = now;

@@ -139,12 +139,15 @@ public static partial class RateLimitSetup
         var ip = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         return key switch
         {
-            RateLimitKey.IpAndPath => $"ip:{ip}|{http.Request.Path}",
+            RateLimitKey.IpAndPath => $"ip:{ip}|{NormalizedPath(http)}",
             RateLimitKey.User when http.User.FindFirstValue(ClaimTypes.NameIdentifier) is { } id => $"user:{id}",
             RateLimitKey.Header => http.Request.Headers[keyHeader!].ToString() is { Length: > 0 } value ? $"key:{value}" : null,
             _ => $"ip:{ip}",
         };
     }
+
+    private static string NormalizedPath(HttpContext http) =>
+        (http.Request.Path.Value ?? string.Empty).TrimEnd('/').ToLowerInvariant();
 
     private static RateLimitPartition<string> Partition(string key, Limit limit) =>
         RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
