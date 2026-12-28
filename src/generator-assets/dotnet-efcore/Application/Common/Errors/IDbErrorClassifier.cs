@@ -6,6 +6,8 @@ public enum DbConflictKind
     Duplicate,
     /// <summary>Kayıt başka kayıtlar tarafından kullanılıyor (FK).</summary>
     InUse,
+    /// <summary>Veritabanının kabul etmediği metin (ör. null bayt).</summary>
+    InvalidText,
 }
 
 public sealed record DbConflict(DbConflictKind Kind, string? Field = null);

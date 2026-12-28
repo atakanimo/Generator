@@ -21,7 +21,7 @@ public static partial class AuthEndpoints
         group.MapGet("/me", async (ICurrentUser user, AuthService service, CancellationToken ct) =>
             (await service.MeAsync(user.Id, ct)).ToHttp()).RequireAuthorization();
         group.MapPost("/change-password", async (ChangePasswordBody body, ICurrentUser user, AuthService service, CancellationToken ct) =>
-            (await service.ChangePasswordAsync(user.Id, body, ct)).ToHttp()).RequireAuthorization();
+            (await service.ChangePasswordAsync(user.Id, body, ct)).ToHttp()).RequireAuthorization().RequireRateLimiting(RateLimitSetup.AuthPolicy);
         group.MapPost("/admin/set-password", async (AdminSetPasswordBody body, AuthService service, CancellationToken ct) =>
             (await service.AdminSetPasswordAsync(body, ct)).ToHttp()).RequireAuthorization(AuthSetup.AdminPolicy);
         // @if register

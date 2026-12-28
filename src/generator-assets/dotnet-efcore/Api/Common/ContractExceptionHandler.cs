@@ -22,6 +22,13 @@ public sealed class ContractExceptionHandler(ILogger<ContractExceptionHandler> l
         // Servis kontrollerinden kaçan yarış durumları: unique ve kullanılan kayıt ihlali → 409.
         if (dbErrors.Classify(exception) is { } conflict)
         {
+            if (conflict.Kind == DbConflictKind.InvalidText)
+            {
+                logger.LogInformation(exception, "Rejected text");
+                await httpContext.WriteContractAsync(Error.BadRequest(Messages.InvalidBody));
+                return true;
+            }
+
             logger.LogInformation(exception, "Constraint violation");
             var message = conflict.Kind == DbConflictKind.Duplicate ? string.Format(Messages.Duplicate, conflict.Field) : Messages.InUse;
             await httpContext.WriteContractAsync(Error.Conflict(message));

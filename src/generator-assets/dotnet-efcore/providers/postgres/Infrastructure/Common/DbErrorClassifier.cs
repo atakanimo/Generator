@@ -13,6 +13,9 @@ public sealed class DbErrorClassifier : IDbErrorClassifier
             new DbConflict(DbConflictKind.Duplicate, UniqueIndexName.Field(pg.ConstraintName)),
         DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } } =>
             new DbConflict(DbConflictKind.InUse),
+        PostgresException { SqlState: PostgresErrorCodes.CharacterNotInRepertoire } or
+            { InnerException: PostgresException { SqlState: PostgresErrorCodes.CharacterNotInRepertoire } } =>
+            new DbConflict(DbConflictKind.InvalidText),
         _ => null,
     };
 }
